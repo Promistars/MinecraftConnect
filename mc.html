@@ -47,20 +47,141 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 #first-run-warning.is-highlighted{background:#fff3bb;box-shadow:0 0 0 6px #fff3bb,0 0 0 8px #856014}
 @media(prefers-reduced-motion:reduce){#first-run-warning{transition:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>Friends Server</b><a href="#guide">进服教程 ↓</a></nav><main>
-<header class="hero"><div class="intro"><div class="edition">JAVA EDITION · 26.4</div><h1><span>Minecraft</span>好友联机</h1><p>首次下载建议使用 Microsoft Edge，并保持浏览器和 Windows 的默认安全防护。Chrome 可能会拦截下载；如果看到危险提示，请暂停下载并联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 首次下载联机工具</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
+.auth-status{font-weight:600;font-size:14px;line-height:1.6;color:#704219;overflow-wrap:anywhere}
+.auth-status strong{display:inline-block;font:700 20px/1.6 Consolas,monospace;background:#fff0bf;padding:0 8px;letter-spacing:.1em}
+.auth-status:empty{display:none}
+#hub-locked .auth-status{flex-basis:100%}
+#closet-auth-status:not(:empty){padding:0 clamp(16px,3vw,34px) 14px}
+#admin-auth-status:not(:empty){margin-top:10px}
+#hub #admin-renew{position:sticky;bottom:12px;z-index:3;background:#fff7dc;box-shadow:0 3px #c9b99d}
+.body{overflow-wrap:anywhere}
+.body [id]{scroll-margin-top:18px}
+.body summary{line-height:1.55;padding-block:14px}
+.body kbd{display:inline-block;font:700 .9em/1.5 Consolas,monospace;padding-inline:.34em;border:1px solid #8b9f88;border-bottom-width:2px;background:#fffdf5;color:#173b2e;white-space:nowrap}
+.guide-links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
+.guide-links a{display:inline-flex;align-items:center;min-height:36px;font-weight:650}
+#guide ol{margin-bottom:0}
+.guide-keys{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 16px;margin:0}
+.guide-keys dt,.guide-keys dd{margin:0;padding-block:7px;border-top:1px solid #d4dacc}
+.guide-keys dt{font-weight:bold}
+#help>h3{font-size:16px;padding:14px 0 8px;color:#395b43}
+#first-run-warning{margin-block:12px}
+@media(max-width:38rem){.guide-keys{column-gap:10px}.body h2{font-size:23px}.body kbd{padding-inline:.26em}.guide-links a{min-height:42px}}
+</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=1"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>Friends Server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
+<header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>首次下载建议使用 Microsoft Edge，并保持浏览器和 Windows 的默认安全防护。Chrome 可能会拦截下载；如果看到危险提示，请暂停下载并联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 首次下载联机工具</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
 <div class="quick"><span>默认游戏地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span id="notice" role="status"></span></div>
-<div class="body"><section id="guide"><h2>第一次进服</h2><ol><li><h3>打开工具，绑定你的昵称</h3><p>点击上方按钮下载工具，再双击 <code>MinecraftConnect.exe</code>。如果 Windows 弹出 SmartScreen 提示，先看<a href="#first-run-warning">首次运行提示说明</a>。输入服主单独发给你的邀请码，按回车，再输入你在 PCL2 使用的昵称。昵称区分大小写，可用 3–16 位英文字母、数字或下划线。</p></li>
-<li><h3>看到“已验证”后，启动游戏</h3><p>验证通过后，地址会直接显示在 EXE 窗口，首次登记也无需切回网页。在这个窗口按 <kbd>C</kbd>，看到“已复制”后再启动游戏。在 PCL2 选择 Java 版 <b>26.4</b> 的 Fabric 实例，核对 Fabric Loader <b>0.20.1</b> 和 Fabric API <b>0.169.3+26.4</b>，再以刚绑定的昵称启动。</p></li>
-<li><h3>添加服务器，加入世界</h3><p>打开「多人游戏 → 添加服务器」，名称可以填 Friends Server，在游戏地址栏按 <kbd>Ctrl+V</kbd> 粘贴刚复制的完整地址。默认是 <code>127.0.0.1:25565</code>；端口被占用时，工具会自动分配其他端口。点「完成」，在列表中选中它并加入。游玩期间保持联机工具开启。</p></li></ol>
-
-<h2>下次回来</h2><p>在同一 Windows 用户的常用浏览器打开本页，点击「启动联机工具」，在浏览器提示中选择「打开」。如果游戏工具已经开着，直接回到游戏即可。看到“已验证”后，从游戏的多人列表加入上次保存的服务器。更新工具前请先关闭旧窗口。</p></section>
-<aside><h2>联机帮助</h2><section id="first-run-warning"><h3>Windows 首次运行提示</h3><p>如果下载或扫描时已经提示“危险下载”、病毒或具体威胁，请停止并联系服主，保留浏览器和 Windows 安全防护。</p><p>如果唯一的提示是双击后 SmartScreen 显示“Windows 已保护你的电脑”，点击<strong>更多信息</strong>查看应用与发布者。当前工具未签名。确认来自服主提供的本站下载页、核对过发布版本且你信任该文件后，可以选择<strong>仍要运行</strong>。无法确认时请选择“不运行”。</p></section><details open><summary>下载的 exe 可以移动或删除吗？</summary><p>可以。首次运行新版工具，完成设备验证和网页启动登记后，先关闭工具，就可以移动、改名或删除下载文件夹里的 <code>MinecraftConnect.exe</code>。网页启动用的是工具为当前 Windows 用户保存的另一份副本，请保留工具自动创建的本地应用数据文件夹，里面也保存着设备凭证。</p></details>
-<details><summary>点「启动联机工具」没反应，怎么修复？</summary><p>先看任务栏。如果工具窗口已经显示“已验证”，直接进游戏即可。如果浏览器弹出“打开应用”提示，请选择「打开」。换了浏览器时，可点「已装过？直接启动」。</p><p>仍然打不开时，先关闭已有的联机工具窗口，在本页点<a href="/mc/download" download="MinecraftConnect.exe">重新下载 Windows 版</a>，用原来的 Windows 用户双击运行一次。验证通过后，工具会重新保存启动副本并登记网页启动方式。关闭工具，再回到本页点「启动联机工具」测试。</p></details>
-<details open><summary>怎么确认走的是主线路？</summary><p>加入时看工具窗口的“本次连接”。工具优先连接主 ME Frp，地址已内置。主入口连不上会自动尝试 Cloudflare。游玩途中掉线，回到多人列表重新加入即可。</p></details>
-<details><summary>换了电脑怎么办？</summary><p>普通好友在新电脑输入原专属邀请码和原昵称即可换绑。成功后旧设备凭证失效。持有码和昵称的人可以换绑，请私下保存邀请码。</p><p>服主和其他 OP 请使用一次性换机码。普通好友也可向服主领取，有效期 24 小时。</p></details>
-<details><summary>能只开网页，用 PCL2 进服吗？</summary><p>当前入口需要 Windows 工具在电脑上接收游戏连接并验证设备。新版工具首次验证通过后会登记到当前 Windows 用户。看到服务器地址后，直接在工具窗口按 C 复制。想让网页记住安装状态，可在本页点「工具已打开，记住这台电脑」。如果你用另一个浏览器，点「已装过？直接启动」。如果用的是旧版，请先关闭旧窗口，下载并运行一次新版。</p></details>
-<details><summary>游戏里连不上怎么办？</summary><p>先看工具是否显示“已验证”，再核对游戏昵称和服务器地址。如果已有工具完成验证，重复打开时，新提示窗口也会显示实际地址，按 C 即可复制，再按回车关闭提示窗口。若提示原窗口正在启动，请先返回原窗口完成验证。如果本次地址和游戏里保存的不同，请编辑服务器地址，或用「直接连接」输入本次地址。</p></details>
+<section id="hub" aria-label="生存手册">
+<div class="hub-top"><div><span class="hub-kicker">FRIENDS &nbsp; / &nbsp; 生存记录</span><h2>生存手册</h2></div><div id="hub-who"></div></div>
+<div id="hub-locked"><div><b>看世界地图，找队友的公共坐标</b><p>点击授权即可在本页查看地图。首次配对请核对网页和工具弹窗的 6 位数字。<a href="#web-guide">授权说明</a></p></div><button type="button" id="hub-login" data-mc-auth="hub" class="h-main">用联机工具授权</button><div id="hub-auth-status" class="auth-status" role="status"></div></div>
+<div id="hub-content" hidden><div id="hub-tabs" aria-label="手册栏目"></div><div id="hub-view"></div></div>
+<div id="hub-msg" role="status"></div></section>
+<dialog id="hub-photo"><form method="dialog"><button>关闭</button></form><img alt="游戏截图"></dialog>
+<section id="community" aria-label="玩家与皮肤">
+<div class="roster"><strong id="online-count">正在查询在线玩家…</strong><div id="players"></div></div>
+<div class="closet-head"><div><h2>皮肤衣柜</h2><p id="closet-help">在这里点击授权即可换肤。也可以在联机工具按 K，用默认浏览器直达衣柜。</p>
+<small id="closet-version">衣柜和手册共用一次授权。需要联机工具 1.7.0.0 或更新版。启用了自动更新时，重启工具即可检查更新。未启用时请向服主获取新版。</small></div>
+<button id="closet-login" type="button" data-mc-auth="closet" class="btn">用联机工具授权</button></div>
+<div id="closet-auth-status" class="auth-status" role="status"></div>
+<div id="closet-panel" hidden>
+<div id="preview-box"><canvas id="skin-preview" aria-label="可旋转的三维皮肤预览"></canvas><span id="preview-hint">选择皮肤后拖动旋转</span></div>
+<div><h3>添加皮肤</h3><small>选择 64 × 64 的 PNG 皮肤文件，最大 256 KB。每人可收藏 24 件。</small>
+<input type="file" id="skin-file" accept="image/png" aria-label="选择皮肤文件">
+<div class="closet-actions"><select id="skin-model" aria-label="手臂模型"><option value="classic">宽臂 · Steve</option><option value="slim">细臂 · Alex</option></select>
+<button id="skin-save" disabled>存入衣柜</button></div>
+<h3>我的收藏</h3><div id="closet-grid"></div>
+<div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
+<small>选中已保存的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时首页显示昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
+</div></div><p id="closet-notice" role="status"></p></section>
+<script defer src="/mc?closet=script&amp;v=4"></script><script defer src="/mc?hub=js&amp;v=4"></script>
+<div class="body">
+<section id="guide">
+<h2>第一次进服</h2>
+<div class="guide-links" aria-label="教程目录"><a href="#rejoin">再次进服</a><a href="#web-guide">网页授权</a><a href="#mods-guide">更新模组</a><a href="#help">常见问题</a></div>
+<ol>
+<li><h3>下载 Windows 联机工具</h3>
+<p>先准备好服主私发的邀请码。首次下载建议用 Edge，点击页面顶部的下载按钮，再双击 <code>MinecraftConnect.exe</code>。遇到系统提醒，先看<a href="#first-run-warning">首次运行提示说明</a>。</p></li>
+<li><h3>绑定游戏昵称</h3>
+<p>先输入邀请码，按回车，再输入你在 PCL2 里使用的昵称。昵称限 3–16 位英文字母、数字或下划线，大小写要完全一致。看到「已验证」后，<strong>游玩期间保持联机窗口开启</strong>。</p></li>
+<li><h3>关联已有的 PCL2</h3>
+<p>先准备好 Java 25、Minecraft Java 版 26.4、Fabric Loader 0.20.1 和 Fabric API 0.169.3+26.4。打开 PCL 选择正确实例，再退出 PCL，在联机工具中按 <kbd>P</kbd>，选择你信任的本地启动器。手动安装可按 <kbd>I</kbd> 查看说明。</p></li>
+<li><h3>启动游戏</h3>
+<p>如果服主提供了签名清单，核对工具列出的目录和文件后再允许补装。确认 PCL 内的登录昵称一致，选择对应版本并启动游戏。</p>
+<p>如果没有自动加入，回到联机窗口按 <kbd>C</kbd>，在「多人游戏 → 直接连接」用 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴本次地址。</p></li>
+</ol>
+<h2 id="rejoin">退出世界后怎么再进？</h2>
+<p><b>只退出了世界</b>　直接在「多人游戏」双击 <b>Friends Server</b>。如果游戏也关了，在 PCL 选择原实例并启动。PCL 已关闭时，在联机工具按 <kbd>P</kbd>。</p>
+<p><b>联机工具也关了</b>　从页面顶部启动工具，等到「已验证」。已经关联 PCL 的玩家会自动打开启动器。端口如有变化，以联机窗口显示的地址为准。</p>
+<h3>联机窗口快捷键</h3>
+<p>先点击显示「已验证」的工具窗口，再按键。</p>
+<dl class="guide-keys">
+<dt><kbd>C</kbd></dt><dd>复制当前实际地址，包括自动分配的端口。</dd>
+<dt><kbd>L</kbd></dt><dd>把本次地址保存到已关联的 PCL 实例。回到游戏主菜单，重新打开多人游戏列表。</dd>
+<dt><kbd>K</kbd></dt><dd>用默认浏览器打开并授权<a href="#community">皮肤衣柜</a>。想留在当前网页，请用页面里的授权按钮。</dd>
+<dt><kbd>P</kbd></dt><dd>检查模组后打开 PCL2。先退出游戏和 PCL。</dd>
+<dt><kbd>R</kbd></dt><dd>重置补装授权，重新选择或取消 PCL 联动。</dd>
+<dt><kbd>I</kbd></dt><dd>查看手动安装游戏版本和模组的说明。</dd>
+<dt><kbd>M</kbd></dt><dd>已配置整合包时，可导出供其他启动器使用。</dd>
+</dl>
+<h2 id="web-guide">原页授权与换肤</h2>
+<p>在已绑定的 Windows 电脑上使用 <b>1.7.0.0 或更新版</b>联机工具。无需先进入游戏。</p>
+<ol>
+<li><h3>选择想用的栏目</h3><p>在<a href="#hub">生存手册</a>或<a href="#community">皮肤衣柜</a>点「用联机工具授权」。如果按钮变成「打开联机工具」，再点一次。浏览器询问时选「打开」。</p></li>
+<li><h3>首次配对核对 6 位数字</h3><p>只在自己刚发起授权、网页与 Windows 弹窗的数字完全一致时点「是」。没看到数字或数字不同就点「否」。不要把配对码发给别人。</p></li>
+<li><h3>在原栏目继续使用</h3><p>一次授权同时解锁手册和衣柜，不用切换标签页。已配对的浏览器可自动完成确认。只想直接换肤时，也可以在工具按 <kbd>K</kbd>，让默认浏览器打开衣柜。</p></li>
+</ol>
+<h3 id="skin-guide">怎样让皮肤在游戏里生效？</h3>
+<p>选择已有皮肤，或上传 64 × 64 的 PNG 图片（不超过 256 KB），选择宽臂或细臂，点「存入衣柜」。选中收藏并预览后，还要点「穿上这件」。</p>
+<p>等待「服务器已换肤」。在线时如果画面没有刷新，请重新进服。离线时换的皮肤会在下次进服时显示。首次签名期间请等重试结束，再根据提示处理。</p>
+<h2 id="mods-guide">老玩家更新模组</h2>
+<p>退出游戏和 PCL，打开联机工具。工具已经运行就按 <kbd>P</kbd>。核对提示中的实例目录和缺失文件后，确认补装。<strong>更新或重连都不用按 <kbd>I</kbd>。</strong></p>
+<p>服主启用签名清单后，联机工具可以从 Modrinth 下载并校验缺失的模组。它会保留个人模组、设置和禁用状态。遇到冲突时核对实例目录、禁用状态和重复文件。</p>
+<h3>游戏内常用功能</h3>
+<p>若已安装下列模组，可在游戏中按 <kbd>M</kbd> 打开 Xaero 世界地图，<kbd>Y</kbd> 调整小地图，<kbd>B</kbd> 记录路径点。若已改键或按键冲突，请在游戏的按键设置里查看实际绑定。</p>
+<p>打开背包用 JEI 查配方，准星对准方块用 Jade 看信息，建筑投影使用 Litematica。地图定位只移动视图，不提供公共传送。</p>
+</section>
+<aside id="help">
+<h2>常见问题</h2>
+<section id="first-run-warning"><h3>Windows 首次运行提示</h3>
+<p>如果 SmartScreen 显示「Windows 已保护你的电脑」，点<strong>更多信息</strong>查看文件和发布者，并通过服主核实下载来源与版本。</p>
+<p>遇到危险下载、病毒报告、来源不明或无法核实的文件，请停止运行并联系服主。保留浏览器和 Windows 安全防护。</p></section>
+<h3>安装与更新</h3>
+<details><summary>下载的 EXE 可以移动或删除吗？</summary>
+<p>首次验证完成后，确认网页能启动工具。关掉联机窗口后，可以移动、改名或删除下载目录里的 EXE。工具已为当前 Windows 用户保存启动副本和设备凭证，请保留本地应用数据。</p></details>
+<details><summary>点网页启动没反应，或又提示下载？</summary>
+<p>先检查任务栏。若已有「已验证」窗口，直接进游戏。换浏览器后可点「已装过？直接启动」，打开成功后点「工具已打开，记住这台电脑」。</p>
+<p>仍然没反应，先退出游戏和旧工具，用同一个 Windows 用户<a href="/mc/download" download="MinecraftConnect.exe">下载并运行新版</a>。等到「已验证」后，刷新本页重试。</p></details>
+<details><summary>工具有新版，每次都要重新下载吗？</summary>
+<p>支持自动更新的版本启动时会检查发布清单并验证签名，游戏中不会自动重启。未启用时，请从服主提供的地址手动下载新版。</p></details>
+<details><summary>如何更换 PCL 或手动安装？</summary>
+<p>退出游戏和 PCL，按 <kbd>R</kbd> 重新选择或取消联动。按 <kbd>I</kbd> 查看手动安装说明。如果服主提供了整合包，按 <kbd>M</kbd> 导出后可在支持该格式的启动器中导入。</p></details>
+<details><summary>提示缺 Fabric 或 xaerominimap？</summary>
+<p>检查所选实例的版本、加载器和服主公布的前置模组。确保已启用服务器要求的小地图模组，再按<a href="#mods-guide">更新模组</a>复查。</p></details>
+<details><summary>JEI 提示只显示客户端默认配方？</summary>
+<p>请服主核对服务端 JEI 和配置前置，并确认与客户端版本匹配。重连后仍有警告，请保留原提示并告诉服主。</p></details>
+<h3>进服与换机</h3>
+<details open><summary>端口被占用，应该填哪个地址？</summary>
+<p>网页复制的是默认地址。工具会在默认端口被占用时换用可用端口。请在联机窗口按 <kbd>C</kbd>，把实际地址粘贴到「多人游戏 → 直接连接」。要长期保存，可点「添加服务器」，或编辑已有条目。</p></details>
+<details><summary>多人游戏列表里没有服务器？</summary>
+<p>确认关联的 PCL 选中了本服实例，在工具按 <kbd>L</kbd>。看到保存提示后回到游戏主菜单，再打开列表。若此前已用其他名字保存同一地址，列表会保留原名。没有关联 PCL 时按 <kbd>C</kbd> 手动添加。</p></details>
+<details><summary>已经验证，仍然进不去？</summary>
+<p>核对登录昵称的大小写和本次地址。游玩时联机工具必须一直运行。重复打开工具会显示原窗口的地址，复制后可关闭重复的提示窗口，保留原窗口。仍在启动时请等验证完成。</p></details>
+<details><summary>怎么查当前线路？掉线后会切换吗？</summary>
+<p>看联机窗口的「本次连接」。按服主的配置，工具依次尝试直连、测速排序后的 TCP 转发和加密网页线路。直连需要 Windows OpenSSH 客户端，缺少时自动走转发。</p>
+<p>使用转发时约每 45 秒复测一次。「下次连接优先」只影响新连接，不会中断当前游戏。掉线后可从多人游戏列表重新加入。手册「服况」中的线路数据由服务器测量，个人延迟请看工具窗口。</p></details>
+<details><summary>换电脑后，邀请码还可以用吗？</summary>
+<p>普通好友在新电脑输入原专属邀请码和原昵称即可换绑。服主及其他 OP 需要一次性换机码，有效期 24 小时。普通好友也可以向服主申请换机码。</p>
+<p>新设备绑定成功后旧凭证失效。只有工具明确提示「设备验证已失效」且你准备重新绑定时，才按提示输入 <code>REBIND</code>。邀请码可用于换绑，请私下保管。</p></details>
+<h3>手册与授权</h3>
+<details open><summary>按 K 会打开新页，怎样留在手册？</summary>
+<p><kbd>K</kbd> 是默认浏览器的衣柜快捷入口。要留在原标签页，直接点击<a href="#hub">手册</a>或<a href="#community">衣柜</a>里的「用联机工具授权」。网页只会唤起工具确认，不需要先按 <kbd>K</kbd>。</p></details>
+<details><summary>授权没反应，或显示已过期？</summary>
+<p>一次请求 90 秒内有效。等候时若没有弹窗，可点「取消等待」。确认工具已更新到 1.7.0.0 或更高版本，使用已绑定的 Windows 用户运行至「已验证」，刷新网页再点授权。</p>
+<p>登录有效期 12 小时，配对最长保留 30 天。清除浏览器数据、换电脑或网页服务重启后，需要重新配对。</p></details>
+<details><summary>为何看不到服主管理？如何续期？</summary>
+<p>仅服主账号显示「服主管理」，其他 OP 和普通成员都没有此入口。管理授权有效期 15 分钟。过期后在原栏目点「重新授权」，完成后再确认刚才的操作。</p></details>
+<details><summary>队友能看到我的位置和截图吗？</summary>
+<p>主世界位置默认隐藏。到「世界地图」点「向队友共享我的位置」才会显示，随时可以停止共享。「坐标」支持主世界、下界和末地，手动发布后队友可见。</p>
+<p>手册相册仅本服成员可见。上传前请检查聊天、坐标和其他私人信息。在线昵称和皮肤头像会显示在本页的在线名单里。</p></details>
 </aside></div></main><footer>Friends Server · Minecraft 好友服务器</footer>
 <script>
 const warningSection=document.getElementById('first-run-warning');

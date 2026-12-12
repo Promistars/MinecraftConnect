@@ -31,7 +31,7 @@ sealed class DirectTransport : IDisposable
         return p;
     }
 
-    public static bool Available { get { return File.Exists(Ssh); } }
+    public static bool Available { get { return File.Exists(Ssh) && !HostKey.Contains("REPLACE_WITH_"); } }
 
     public static string Prepare(string dir)
     {
@@ -94,6 +94,22 @@ sealed class DirectTransport : IDisposable
         }
     }
 
+    public static async Task<bool> Reachable()
+    {
+        using (var tcp = new TcpClient())
+        {
+            var connect = tcp.ConnectAsync(Server, 2222);
+            if (await Task.WhenAny(connect, Task.Delay(1000)) != connect)
+            {
+                tcp.Close();
+                try { await connect; } catch (SocketException) {} catch (ObjectDisposedException) {}
+                return false;
+            }
+            await connect;
+            return true;
+        }
+    }
+
     public static async Task<DirectTransport> TryOpen(string dir, string token, Action<string> diagnostic = null)
     {
         DirectTransport link = null;
@@ -139,7 +155,7 @@ sealed class DirectTransport : IDisposable
         var download = child.StandardOutput.BaseStream.CopyToAsync(game);
         await Task.WhenAny(upload, download);
         game.Close();
-        if (!child.HasExited) child.Kill();
+        try { if (!child.HasExited) child.Kill(); } catch (InvalidOperationException) { }
         try { await Task.WhenAll(upload, download); }
         catch (IOException) { }
         catch (ObjectDisposedException) { }

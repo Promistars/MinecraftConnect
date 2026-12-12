@@ -23,6 +23,8 @@ KEYS = Path("/etc/minecraft-recovery")
 SCRIPT = Path(__file__).resolve()
 INTERVAL = 21600
 KEEP = 12
+STATUS = Path("/run/friendsmc-recovery.json")
+REQUEST = HOME / "friendsmc-state" / "backup.request"
 CONTROL = ("ops.json", "whitelist.json", "banned-ips.json", "banned-players.json",
            "usercache.json", "server.properties")
 DB = "invites.sqlite3"
@@ -74,7 +76,7 @@ def capture():
         else:
             raise RuntimeError("world or player files changed during capture; will retry")
         excluded = {"world", *CONTROL, DB, DB+"-wal", DB+"-shm", DB+"-journal",
-                    "cherry-seed-check", "paper-console.fifo"}
+                    "paper-console.fifo"}
         with gzip.GzipFile(fileobj=sys.stdout.buffer, mode="wb", compresslevel=2) as zipped, \
                 tarfile.open(fileobj=zipped, mode="w|") as archive:
             for item in sorted(HOME.iterdir()):
@@ -150,6 +152,50 @@ def run():
         snapshot()
 
 
+def report(state, requested, completed):
+    records = []
+    for directory in sorted(DEST.glob("mc-????????T??????Z"),reverse=True)[:KEEP]:
+        if directory.is_symlink() or not (directory/'manifest.json').exists():
+            continue
+        data = json.loads((directory/'manifest.json').read_bytes())
+        records.append(dict(snapshot=directory.name,at=int(directory.stat().st_mtime),
+                            size=data['archive_bytes']))
+    with tempfile.NamedTemporaryFile(dir=STATUS.parent,mode='w',delete=False) as f:
+        json.dump(dict(state=state,requested=requested,completed=completed,records=records),f)
+        os.fchmod(f.fileno(),0o644)
+    os.replace(f.name,STATUS)
+
+
+def watch():
+    # The request is a timestamp only. No commands, paths or arguments come from the web app.
+    completed = 0
+    if STATUS.exists():
+        completed = int(json.loads(STATUS.read_bytes()).get("completed",0))
+    retry = 0
+    while True:
+        stamp = 0
+        try:
+            if REQUEST.exists():
+                info = REQUEST.lstat()
+                if stat.S_ISREG(info.st_mode) and info.st_mtime <= time.time()+1:
+                    stamp = info.st_mtime_ns // 1000000
+            recent = sorted(DEST.glob("mc-????????T??????Z"))
+            age = time.time()-recent[-1].stat().st_mtime if recent else INTERVAL
+            if time.time()>=retry and (age>=INTERVAL or (stamp>completed and age>=90)):
+                report("running", stamp, completed)
+                run()
+                completed = max(completed,stamp)
+                retry = 0
+            state = 'failed' if time.time()<retry else ('waiting' if stamp>completed else 'ready')
+            report(state,stamp,completed)
+        except Exception as exc:
+            print("Backup failed:",type(exc).__name__,str(exc),flush=True)
+            retry=time.time()+120
+            try: report("failed",stamp,completed)
+            except Exception: pass
+        time.sleep(10)
+
+
 if __name__ == "__main__":
     os.umask(0o077)
     if sys.argv[1:] == ["capture"]:
@@ -157,13 +203,6 @@ if __name__ == "__main__":
     elif sys.argv[1:] == ["once"]:
         run()
     elif sys.argv[1:] == ["watch"]:
-        while True:
-            try:
-                recent = sorted(DEST.glob("mc-????????T??????Z"))
-                if not recent or time.time()-recent[-1].stat().st_mtime >= INTERVAL:
-                    run()
-            except Exception as exc:
-                print("Backup failed:", type(exc).__name__, str(exc), flush=True)
-            time.sleep(300)
+        watch()
     else:
         sys.exit("Use once or watch")

@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import hashlib
 import json
 import os
@@ -7,19 +8,27 @@ import tempfile
 from pathlib import Path
 from aiohttp import WSMsgType, web
 import p2p_probe
+import closet
+import community
 
 ROOT = Path(__file__).resolve().parent
 APP = ROOT.parent / "MinecraftConnect.exe"
 
 
 async def game(request):
+    if "hub" in request.query:
+        return await community.handle(request)
+    if "closet" in request.query:
+        return await closet.wardrobe(request)
     if "voice" in request.query:
         raise web.HTTPGone()
     if request.query.get("probe") == "ui":
         return web.FileResponse(ROOT / "p2p.html", headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
     socket = web.WebSocketResponse(max_msg_size=256 * 1024, compress=False)
     if not socket.can_prepare(request).ok:
-        return web.FileResponse(ROOT / "mc.html", headers={"Cache-Control": "no-cache"})
+        return web.FileResponse(ROOT / "mc.html", headers={
+            "Cache-Control": "no-cache", "X-Frame-Options": "DENY",
+            "Content-Security-Policy": "frame-ancestors 'none'", "Referrer-Policy": "no-referrer"})
     reader, writer = await asyncio.open_connection("127.0.0.1", 25565)
     jobs = []
     try:
@@ -49,6 +58,31 @@ async def game(request):
 
 
 async def download(request):
+    if request.query.get("mode") in ("mods", "pack"):
+        # One atomic release for the signed launcher feed and the manual download.
+        try:
+            data = (ROOT / "clientmods.manifest").read_bytes()
+            tag, revision, encoded, identities, signature = data.strip().split(b"|")
+            if tag != b"FriendsMC.ClientMods.1" or not revision.isdigit() or not identities or not signature:
+                raise ValueError
+            if request.query["mode"] == "pack":
+                return web.Response(body=base64.b64decode(encoded, validate=True), headers={
+                    "Content-Disposition": 'attachment; filename="FriendsMC-26.4-Xaero.mrpack"',
+                    "Content-Type": "application/octet-stream", "Cache-Control": "no-store",
+                    "X-Content-Type-Options": "nosniff",
+                })
+            return web.Response(body=data, headers={
+                "Content-Type": "text/plain", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            })
+        except FileNotFoundError:
+            raise web.HTTPNotFound()
+        except (OSError, ValueError):
+            raise web.HTTPServiceUnavailable()
+    if request.query.get("mode") == "release":
+        if not (ROOT / "release.manifest").is_file():raise web.HTTPNotFound()
+        return web.FileResponse(ROOT / "release.manifest", headers={
+            "Content-Type":"text/plain", "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
+        })
     if request.query.get("mode") == "mefrp":
         return web.FileResponse(ROOT / "MinecraftMeTest.exe", headers={
             "Content-Disposition": 'attachment; filename="MinecraftMeTest.exe"',
@@ -75,12 +109,16 @@ async def download(request):
 
 
 async def control(request):
+    if "hub" in request.query:
+        return await community.handle(request)
+    if "closet" in request.query:
+        return await closet.wardrobe(request)
     if "voice" in request.query:
         raise web.HTTPGone()
     if request.query.get("probe") != "tail-bind":
         return await p2p_probe.signal(request)
     auth = re.fullmatch(r"Bearer ([0-9a-f]{64})", request.headers.get("Authorization", ""))
-    if not auth or not p2p_probe.active(hashlib.sha256(auth[1].encode("ascii")).hexdigest(), "ExampleOwner"):
+    if not auth or not community.OWNER or not p2p_probe.active(hashlib.sha256(auth[1].encode("ascii")).hexdigest(), community.OWNER):
         raise web.HTTPForbidden()
     node = await request.text()
     if not re.fullmatch(r"[!-~]{1,128}", node):
@@ -106,6 +144,8 @@ async def control(request):
 
 if __name__ == "__main__":
     app = web.Application()
+    app.router.add_get('/minecraft/profile/lookup/name/{key:[0-9a-f]{16}}', closet.signed.profile)
+    app.router.add_get('/session/minecraft/profile/{key:[0-9a-f]{32}}', closet.signed.profile)
     app.router.add_post("/mc", control)
     app.router.add_get("/mc", game)
     app.router.add_get("/mc/", game)

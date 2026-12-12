@@ -4,13 +4,13 @@ MinecraftConnect 让好友用本机地址连接自建的 Minecraft Java 服务�
 
 **适配范围**　Windows 客户端 · Linux 网关 · Minecraft Java 26.4（协议 778）· 离线 UUID
 
-[系统架构](#系统架构) · [首次绑定](#首次绑定) · [双线路切换](#双线路切换) · [账号与换机](#账号与换机) · [部署](#部署) · [验收与排障](#验收与排障) · [备份恢复](#备份恢复)
+[系统架构](#系统架构) · [首次绑定](#首次绑定) · [线路选择](#线路选择) · [联机工具](#联机工具) · [网页授权](#网页授权) · [账号与换机](#账号与换机) · [部署](#部署) · [验收与排障](#验收与排障) · [备份恢复](#备份恢复)
 
 > 这是供自行部署的源码。仓库中的域名、转发端口和证书指纹使用示例值。服主需要准备游戏服务端、配置公网入口并编译客户端。玩家从自己服主提供的 `/mc` 页面下载对应版本。
 
 ## 系统架构
 
-游戏客户端只连接自己电脑上的回环地址。Windows 工具把这条 TCP 连接转成两种公网传输中的一种。Linux 上的两个入口都把请求交给同一个验证网关，由它决定是否建立到游戏服的连接。
+游戏客户端只连接自己电脑上的回环地址。Windows 工具先验证设备，再为每条新连接选择受限 SSH、TCP 隧道或加密 WebSocket。三种路径都到达同一个 Linux 验证网关。网关核对设备和游戏握手，再把流量交给后端。浏览器可以独立访问网页，不需要先进入游戏。
 
 ```mermaid
 flowchart TB
@@ -19,7 +19,8 @@ flowchart TB
         B["浏览器"] -->|"下载或唤起"| APP
     end
     subgraph NET["公网入口"]
-        FRP["TCP 隧道"]
+        SSH["可选 · 受限 SSH 转发"]
+        FRP["最多三条 TCP 隧道"]
         CF["HTTPS / WebSocket 反向代理"]
     end
     subgraph HOST["游戏主机 · Linux"]
@@ -29,15 +30,19 @@ flowchart TB
         DB[("invites.sqlite3")]
         WL["whitelist.json"]
         GAME["Minecraft 服务端 · 25566"]
+        WEB -->|"设备会话"| HUB["生存手册和皮肤衣柜"]
+        HUB -->|"核验绑定"| DB
         TLS -->|"OPEN"| AUTH
-        WEB -->|"CLAIM / MOVE / OPEN"| AUTH
+        WEB -->|"CLAIM / MOVE / SSHKEY / OPEN"| AUTH
         AUTH --> DB
         AUTH --> WL
         AUTH -->|"校验握手后转发"| GAME
         GAME -->|"加载白名单"| WL
     end
     B -->|"HTTPS /mc"| CF
-    APP -->|"主线路 · TLS"| FRP
+    APP -->|"优先尝试"| SSH
+    SSH -->|"仅转发到回环网关"| AUTH
+    APP -->|"按测量结果选择 · TLS"| FRP
     FRP --> TLS
     APP -->|"首次绑定、换机或回退 · WSS"| CF
     CF --> WEB
@@ -55,7 +60,7 @@ flowchart TB
 | 游戏主机 | `127.0.0.1:25565` | 处理邀请、换机、设备校验和 Minecraft 握手 |
 | 游戏主机 | `127.0.0.1:25566` | 运行游戏世界、保存玩家数据、执行白名单规则 |
 
-公网只需发布 HTTPS 网站和 TCP 隧道。**将游戏后端和验证网关绑定在回环地址上。** 直接把隧道指向游戏后端会绕过设备认证。部署时也要限制主机上的不受信任进程访问这些本地端口。
+基础部署只需发布支持 WebSocket 的 HTTPS 网站。TCP 隧道和受限 SSH 转发可按需要启用。**将游戏后端和验证网关绑定在回环地址上。** 直接把隧道指向游戏后端会绕过设备认证。部署时也要限制主机上的不受信任进程访问这些本地端口。
 
 ## 首次绑定
 
@@ -95,27 +100,40 @@ sequenceDiagram
 
 这也解释了为什么服务器列表能显示人数，进服时却可能被拒绝。列表查询不包含玩家昵称，登录包才包含待核对的身份。
 
-## 双线路切换
+## 线路选择
 
-[Windows 客户端](MinecraftConnect.cs) 的 `Register()` 负责启动时验证，`Relay()` 为每条游戏连接重新选择线路。首次登记和换机都依赖网站的 WSS 入口。完成绑定后，主线路可以独立验证设备。
+首次绑定、换机和登记直连公钥都需要网站的 WSS 入口。已绑定后，[客户端](MinecraftConnect.cs) 在启动验证和每次游戏连接时按下表选择线路。
 
-| 场景 | 工具行为 |
+| 顺序 | 入口 | 何时使用 |
+| --- | --- | --- |
+| 1 | [受限 SSH](DirectTransport.cs) | Windows 自带的 OpenSSH 客户端可用，已配置主机公钥且目标可达时，尝试转发到验证网关 |
+| 2 | [TCP 隧道](mefrp_gate.py) | 配置了 TLS 证书指纹后，对三条线路并行采样，再按可用性和延迟选择。连接失败会尝试下一条 |
+| 3 | [WSS](mc_web.py) | 直连和 TCP 均不可用时，通过网站转发二进制消息 |
+
+未用直连时，工具每 45 秒复查转发线路。每次成功测量按旧值 45%、新值 55% 计算延迟。当前线路健康且处于正常使用状态时，新线路的优势要超过 12 毫秒和当前延迟的 15% 两者中的较大值，才会成为后续连接的首选。
+
+**切换只影响新连接。** 正在游玩的 TCP 连接不会因测速结果变化被拆掉。遇到掉线，重新加入即可重新选路。设备凭证被拒绝时应处理绑定问题，所有入口都会核验同一身份。
+
+## 联机工具
+
+- **第一次运行**　绑定成功后，联机工具将副本写入当前 Windows 用户的应用数据目录，登记 `friendsmc-mc://launch/`。原下载文件可以移动或删除。网页唤起无响应时，关闭工具后重新运行最新版。
+- **端口和进服**　同一用户重复启动会显示已有窗口的监听地址。默认端口被占用时由系统分配空闲端口。按 **C** 复制实际地址。工具需要在游戏期间保持运行，设备凭证保存在 Windows DPAPI 保护的 `friend.dat` 中。
+- **关联 PCL2**　先准备 Java 25、Minecraft Java 版 26.4、Fabric Loader 0.20.1 和 Fabric API 0.169.3+26.4。选中实例并退出游戏和 PCL，按 **P** 关联本地启动器。缺少相符的实例时，[PclBridge.cs](PclBridge.cs) 会打开启动器供手动安装，最长复查 15 分钟。按 **I** 查看手动安装说明，按 **R** 重置联动设置。
+- **重连**　确认自动加入后，工具会更新实例的服务器列表，PCL 退出时恢复临时设置。只退出了世界时可在多人游戏中直接重连。端口变化时，按 **L** 同步已关联实例的列表，或按 **C** 手动粘贴本次地址。
+- **模组**　启用签名清单后，按 **P** 可复查并补装，按 **M** 可导出整合包。先确认实例目录和文件清单。[ModSync.cs](ModSync.cs) 处理补装和冲突，[ServerList.cs](ServerList.cs) 更新多人列表。
+
+## 网页授权
+
+[生存手册](community.js) 与 [皮肤衣柜](closet.js) 共用一份设备授权。两种入口适合不同场景。
+
+| 入口 | 页面行为 |
 | --- | --- |
-| 主线路可用 | 连接 TCP 隧道，通过 TLS 1.2 校验证书指纹，再提交设备凭证 |
-| 主线路建连超时 | 主线路有 5 秒总预算。超时后提示正在切换到 Cloudflare，并通过 WSS 重试 |
-| 主线路发生其他连接错误 | 显示具体原因，并尝试 WSS |
-| 凭证被明确拒绝 | 返回认证失败，要求处理绑定问题 |
-| 主线路失败后的 30 秒内 | 当前工具进程里的新连接直接走备用线路。冷却期结束后，下次连接重新尝试主线路 |
-| 已进服后线路中断 | 当前游戏会话结束。玩家重新加入时，工具再为新连接选择线路 |
+| 网页里的「用联机工具授权」 | 原标签页停留在所选栏目。首次配对时只在网页和工具弹窗的 6 位数字一致时确认。请求 90 秒有效 |
+| 工具按 **K** | 默认浏览器打开衣柜。网页立即从地址栏移除一次性票据，在手册地图、在线名单和衣柜加载期间校正衣柜标题位置。用户主动滚动后立即停止校正 |
 
-主线路使用 ME Frp 转发 TCP 流量，由 [mefrp_gate.py](mefrp_gate.py) 终止 TLS。备用线路由 [mc_web.py](mc_web.py) 将二进制 WebSocket 消息转成字节流。两条线路都需要通过同一套设备和昵称检查。
+[closet.py](closet.py) 在服务端验证来源、浏览器会话和设备绑定。浏览器使用 Secure、HttpOnly Cookie。一般会话为 12 小时，配对有效期最长 30 天，服务重启会清空内存会话。[community.py](community.py) 另外核对服主身份和最近 15 分钟的授权。其他 OP 也不能进入服主管理。服主授权过期时，在原栏目重新授权即可。
 
-### Windows 工具如何与网页配合
-
-- **单实例与端口占用。** 工具用当前 Windows 用户的互斥锁识别重复启动，通过内存映射共享已验证的监听端口。默认端口被占用时，工具让系统直接分配空闲端口。按 **C** 复制窗口显示的完整地址。
-- **网页唤起。** 验证成功后，工具把自身副本放入当前用户的应用数据目录，并登记 `friendsmc-mc://launch/`。之后可移动或删除最初下载的 EXE。网页打不开工具时，关闭旧窗口，再运行一次最新版恢复登记。
-- **浏览器记忆。** [mc.html](mc.html) 使用浏览器本地存储记住用户是否标记过安装完成。这个标记只影响按钮显示。换浏览器后可以点「已装过？直接启动」。
-- **本机凭证。** `friend.dat` 使用 Windows DPAPI 的当前用户范围保护。工具运行期间须保持窗口开启。换电脑时使用下文的换绑流程。
+网页首页公开显示在线昵称和头像。地图、共享坐标与成员信息需要授权。上传的 64 × 64 PNG 可先在网页预览并保存。首次穿上新皮肤时，[签名模块](signed_skins.py) 会将图片送到 MineSkin，成功后复用签名。预览使用随源码提供的 [skinview3d](skinview3d.js)，其许可说明保留在文件开头。
 
 ## 账号与换机
 
@@ -135,7 +153,7 @@ python3 invite_gate.py transfer PLAYER_NAME
 
 **普通玩家的原邀请码也能用来换绑。** 请单独发送并妥善保存。签发换机码时，旧电脑仍可使用。新电脑成功提交后，如果确认消息丢失，只有已登记的新凭证可以重试同一次换机。
 
-日常绑定和换机使用 `invites.sqlite3` 中的两张表。`invites` 保存昵称、激活状态以及邀请码和设备凭证的 SHA-256 摘要，`transfers` 记录换机码摘要、签发时的设备绑定、到期时间和使用状态。游戏中的身份沿用昵称对应的离线 UUID，OP 权限由 `ops.json` 管理。
+日常绑定和换机使用 `invites.sqlite3` 中的两张表。`invites` 保存昵称、激活状态以及邀请码和设备凭证的 SHA-256 摘要，`transfers` 记录换机码摘要、签发时的设备绑定、到期时间和使用状态。游戏中的身份沿用昵称对应的离线 UUID，OP 权限由 `ops.json` 管理。启用直连时，第三张表 `transport_keys` 记录与设备凭证关联的 SSH 公钥。
 
 ## 部署
 
@@ -162,7 +180,7 @@ python3 invite_gate.py transfer PLAYER_NAME
     └── tls.key
 ```
 
-准备 Java 25、对应的 Fabric 服务端和 Python 3.10 或更高版本。完成游戏服务端的安装和许可流程。当前实现依赖离线 UUID，请核对自己的身份验证方案。以下是网关需要的监听和白名单设置。
+准备 Java 25、对应的 Fabric 服务端和 Python 3.10 或更高版本。完成游戏服务端的安装和许可流程。示例要求后端使用离线 UUID，与按昵称生成的白名单身份一致。使用在线 UUID 的后端需要配套调整身份映射。务必只让受信任的网关访问游戏端口。以下为监听和白名单设置。
 
 ```properties
 server-ip=127.0.0.1
@@ -182,48 +200,74 @@ test -p paper-console.fifo || mkfifo -m 600 paper-console.fifo
 
 ### 2. 启动验证网关和网站
 
-从源码仓库根目录把网页入口、配套模块和页面一起复制到服务目录。网页服务启动时会导入配套模块，需要安装下列两个 Python 依赖。
+在源码根目录复制运行所需文件。使用服务进程实际使用的 Python 环境安装依赖。`mc-web` 要能读取上一级目录的白名单、绑定数据库、控制台日志和管道。
 
 ```sh
-mkdir -p /srv/MineCraft/mc-web
-cp mc_web.py *_probe.py *.html /srv/MineCraft/mc-web/
-python3 -m pip install aiohttp aiortc
+mkdir -p /srv/MineCraft/mc-web /srv/MineCraft/mc-mefrp
+cp invite_gate.py /srv/MineCraft/
+cp mc_web.py *_probe.py closet.py signed_skins.py community.py *.html *.css *.js /srv/MineCraft/mc-web/
+cp mefrp_gate.py /srv/MineCraft/mc-mefrp/
+python3 -m pip install aiohttp aiortc Pillow
 ```
 
-切换到游戏根目录 `/srv/MineCraft`，分别在独立终端或进程管理器中启动以下三个服务。
+将 [closet.py](closet.py) 的 `ORIGIN` 改成网站实际的 HTTPS 源，只含协议、主机和必要的端口。为 `/mc`、`/mc/` 和 `/mc/download` 配置反向代理，目标为 `127.0.0.1:25567`。保留查询参数、Origin、POST、Cookie 和 WebSocket 升级请求。授权响应禁止缓存。使用一个网页服务进程保存内存会话。
+
+在游戏根目录分别启动以下服务，每条命令使用独立终端或进程管理器。
 
 ```sh
 python3 invite_gate.py serve
 (cd mc-web && python3 mc_web.py)
-(cd mc-mefrp && python3 mefrp_gate.py)
 ```
 
-启动 TLS 网关前，先把证书和对应私钥放到上图位置，并限制私钥的读取权限。公网入口需要完成两项配置。
+**先绑定服主，再发邀请。** 服主本人先私下完成设备绑定并核对昵称和 UUID。为该身份配置游戏 OP，确认换机保护生效后，在网页服务和游戏进程的私有环境中设置 `FRIENDSMC_OWNER`，值为区分大小写的已绑定昵称。启动这些进程时加载配置。未设置时，网页管理入口关闭。最后再向其他成员发放各自的邀请码。
 
-- **网站**　为域名启用 HTTPS，把 `/mc`、`/mc/` 和 `/mc/download` 代理到 `127.0.0.1:25567`。保留查询参数、POST 请求和 WebSocket 升级请求。只测网页能否打开，无法验证 WSS 转发。
-- **TCP**　将对外 TCP 端口透传至 `127.0.0.1:25568`。客户端会检查这一端实际出示的证书。证书轮换后需重新计算指纹并分发更新版本。
+### 3. 配置线路并编译客户端
 
-### 3. 配置并编译客户端
-
-| 源码位置 | 需要替换的示例值 |
+| 配置 | 要修改的位置 |
 | --- | --- |
-| [MinecraftConnect.cs](MinecraftConnect.cs) | 把 `mc.example.com` 替换为网页域名，保留 `/mc` 路径 |
-| [MinecraftConnect.cs](MinecraftConnect.cs) | 把 `relay.example.com` 和 `25569` 替换为隧道对外地址和端口 |
-| [TailTest.cs](TailTest.cs) | 将 `REPLACE_WITH_CERTIFICATE_SHA256` 替换为叶证书 DER 字节的 SHA-256。主程序通过该常量校验 TCP 入口的身份 |
+| HTTPS / WSS | 在 `MinecraftConnect.cs`、`AutoUpdate.cs`、`ModCatalog.cs`、`TailTest.cs` 和 `closet.py` 中统一替换 `mc.example.com`。网站源与工具里的授权地址要一致 |
+| 可选 TCP | 在 `MinecraftConnect.cs` 和 `ops/keeper.py` 设置三条隧道的示例主机和端口。在 `TailTest.cs` 和 `ops/keeper.py` 将 `REPLACE_WITH_CERTIFICATE_SHA256` 替换为叶证书的 SHA-256 指纹 |
+| 可选 SSH | 在 `DirectTransport.cs` 设置主机、端口、受限转发账号和经核实的 SSH 主机公钥，同时更新 `MinecraftConnect.cs` 的显示文本。保留占位值会跳过这一路径 |
 
-在游戏主机上计算指纹，结果为无分隔符的大写十六进制字符串。
+启用 TCP 时，在 `mc-tailnet` 目录放置 `tls.crt` 和 `tls.key`，限制私钥权限。从游戏根目录计算指纹，再单独启动 TLS 服务。各 TCP 隧道均指向 `127.0.0.1:25568`。证书轮换时要同步分发新指纹。
 
 ```sh
 openssl x509 -in mc-tailnet/tls.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d ':'
+(cd mc-mefrp && python3 mefrp_gate.py)
 ```
 
-在安装了 .NET Framework 4.x 编译器的 64 位 Windows 上，从仓库根目录运行 [build.ps1](build.ps1)。
+启用 SSH 时，使用专属账号，只允许转发到 `127.0.0.1:25565`，关闭交互式会话、远程转发和其他目的地址。[公钥查询脚本](ssh_authorized_key.py) 由管理员持有，以游戏服务用户运行，从其主目录下的数据库查询活跃设备。登录账号与公钥查询脚本的执行用户承担不同职责。
+
+在有 .NET Framework 4.x 编译器的 64 位 Windows 上，从仓库根目录运行 [build.ps1](build.ps1)，输出到新目录。
 
 ```powershell
-.\build.ps1
+.\build.ps1 -OutputDirectory .\build\local
 ```
 
-将生成的 `MinecraftConnect.exe` 放到服务端游戏根目录。网站的下载处理器从 `mc-web` 的上一级目录读取主程序。配置过实际地址的构建产物应通过自己的分发渠道提供给玩家。
+将生成的 `MinecraftConnect.exe` 放到游戏根目录。基础构建不启用签名更新和模组自动补装。公开源码使用已有的本地 PCL2，不含第三方启动器、补丁、游戏文件和实际发布密钥。
+
+### 4. 可选的签名更新和模组清单
+
+在受信任的 Windows 发布账户上运行。首次使用 [New-UpdateKey.ps1](New-UpdateKey.ps1) 创建 RSA 密钥，私钥保存在该用户的密钥容器中，脚本仅导出公钥。后续发布沿用同一密钥，为工具递增四段版本号，为模组递增修订号，每次使用新的输出目录。
+
+```powershell
+.\New-UpdateKey.ps1 -OutputDirectory .\local\keys
+$pub = '.\local\keys\UpdatePublic.xml'
+.\Build-ModRelease.ps1 -Revision 1 -Pack .\local\FriendsMC-26.4-Xaero.mrpack -ModArchive .\local\mods.zip -PublicKey $pub -OutputDirectory .\build\mods1
+.\Build-Release.ps1 -Version 1.7.0.0 -PublicKey $pub -Catalog .\build\mods1\clientmods.manifest -OutputDirectory .\build\release1
+```
+
+- 模组构建还需 Python。[client_pack.py](client_pack.py) 规定了包名 `FriendsMC 26.4 Xaero`、加载器版本、禁用传送的 Xaero 配置和 Modrinth 下载来源。ZIP 需包含与索引逐一匹配的 `mods/*.jar`。脚本校验文件散列和模组 ID。
+- 只提供工具更新时，可跳过模组构建并省略 `-Catalog`。将客户端放在游戏根目录，对应的 `release.manifest` 和启用时的 `clientmods.manifest` 放在 `mc-web/`。先部署匹配的可执行文件，再发布清单。
+- [AutoUpdate.cs](AutoUpdate.cs) 验证清单签名和程序摘要。[ModCatalog.cs](ModCatalog.cs) 验证模组清单。首次安装包应通过可信渠道提供给玩家。
+
+### 5. 可选的衣柜、地图和服况
+
+**皮肤**　服主需在服务端为 SkinRestorer 配置名为 `wardrobe` 的提供方。将其名称和档案查询指向网页进程的两个本机接口 `/minecraft/profile/lookup/name/{key}` 与 `/session/minecraft/profile/{key}`。应用皮肤时会通过控制台调用 `skin set wardrobe`。可将自己有权使用的宽臂和细臂 PNG 分别放在 `mc-web/defaults/15.png`、`mc-web/defaults/0.png`，未提供时仍可上传自定义皮肤。
+
+**服况和地图**　将 `ops/` 放到游戏根目录。在已启动过一次的同版本 Fabric 隔离实例中，运行 `python3 ops/build_pulse.py ./java25/bin/java /path/to/ecj.jar`。ECJ 需要支持 Java 25。将生成的 `ops/friendsmc-pulse-1.0.0.jar` 放入服务端 `mods/`，在维护窗口启用。它负责报告刻耗时、区块耗时和在线状态，并处理限定的权限操作。[地图进程](ops/cartography.py) 从已保存的主世界区块生成地图缓存。按本服设置调整 [community.js](community.js) 的出生点示例。
+
+**进程管理**　启用 [keeper.py](ops/keeper.py) 前，确认世界、控制台管道和日志均已存在，并核对 JVM 参数和工作目录。它能启动游戏进程，不能同时启用第二套自动拉起游戏的服务。Supervisor 示例见 [游戏守护](ops/friendsmc-keeper.conf) 和 [地图](ops/friendsmc-map.conf)。为守护进程配置与网站相同的服主环境变量，确保它启动的 Java 进程也能读取。
 
 ## 验收与排障
 
@@ -231,8 +275,11 @@ openssl x509 -in mc-tailnet/tls.crt -noout -fingerprint -sha256 | cut -d= -f2 | 
 
 1. 在 `/mc` 下载工具并首次绑定。检查工具是否显示「已验证」，游戏白名单里是否出现对应昵称。
 2. 按 **C** 复制地址，添加到游戏的多人列表。检查版本和人数，再实际进服、退出，核对服务端的加入和离开日志。
-3. 在测试环境让主线路暂时不可达，重新连接。检查工具是否显示 Cloudflare 转发，再验证进服和退出。恢复主线路后，等冷却期结束再发起新连接。
+3. 在隔离环境分别验证指定线路可用、部分隧道中断、所有隧道不可用时的连接。确认 WSS 回退仍要求绑定设备，再验证进服和退出。
 4. 用同一 Windows 用户重新打开工具，确认重复启动显示相同地址。关闭工具后占用本机默认端口，再启动，确认复制结果包含新的端口。
+5. 按 **K** 确认进入衣柜，地图加载后标题仍在视口顶部。再从手册点授权，确认原标签页保留在手册，普通账号无法进入服主管理。
+
+[浏览器回归测试](tests/closet_landing.py) 需要 Chrome 和 Python 的 `websockets` 包，运行 `python tests/closet_landing.py` 检查延迟加载、窄屏、手动滚动与过期入口。[授权测试](tests/tab_auth_smoke.py) 使用网页服务的 Python 依赖，运行 `python3 tests/tab_auth_smoke.py` 在临时数据库中验证配对、重放、撤销白名单、授权过期和权限隔离。
 
 | 现象 | 优先检查 |
 | --- | --- |

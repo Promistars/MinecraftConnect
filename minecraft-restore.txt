@@ -13,19 +13,22 @@ Minecraft 整服恢复
 核对 server.tar.gz 的 sha256sum 与 tar_gz_sha256。将明文归档交给 MineCraft 用户，在空目录以该用户解包：
   tar -xzf /私有临时目录/server.tar.gz
 归档含 MineCraft/、recovery/。前者是服务器数据，后者包含备份脚本、调度配置及此说明。
-先在隔离目录验证 world、invites.sqlite3 和白名单，再切换。正式恢复前停止已有游戏、网关和转发进程，
+先在隔离目录验证 world、invites.sqlite3 和白名单，再切换。正式恢复前先停自动拉起游戏的守护服务，再停止已有游戏、网关和转发进程，
 保留原目录，恢复 MineCraft/ 到 /srv/MineCraft，所有者为 MineCraft。
 从该目录以 MineCraft 创建命令管道（首次恢复时执行一次）：
   mkfifo -m 600 paper-console.fifo
-以下为各服务的实际前台启动方式，每项应独立使用原有守护方式或专用终端运行，账户均为 MineCraft：
+恢复网页和游戏的 FRIENDSMC_OWNER 私有环境配置，核对相应身份及绑定，恢复 Python 依赖。
+以下命令使用 MineCraft 账户独立运行。启用 ops/keeper.py 时由它管理游戏进程，跳过手动启动 Java 的命令。
   ./java25/bin/java -XX:ActiveProcessorCount=8 -Xms1G -Xmx4G -jar fabric-26.4/fabric-server-launch.jar nogui <>paper-console.fifo >>fabric-console.log 2>&1
   /usr/bin/python3 invite_gate.py serve
   (cd mc-web && PYTHONPATH="$PWD/vendor:$PWD" /usr/bin/python3 mc_web.py)
   (cd mc-mefrp && /usr/bin/python3 mefrp_gate.py)
   (cd mc-mefrp && ./frpc -c relay.toml)
-  (cd mc-tailnet && ./mc-tailnet-server)
-验证服务器就绪、白名单和 OP、/mc 下载、主线路和 Cloudflare 游戏线路。
+启用地图时恢复 ops/cartography.py。核对实际启用的转发服务和证书。
+验证服务器就绪、白名单和 OP、/mc 下载、网页授权、地图、衣柜及各条游戏线路。
 仅在正式切换时启动公网连接器。宿主机的公网窗口、域名、Cloudflare 及 ME Frp 平台配置由相应平台维护。
-恢复备份任务时，以 root 将 recovery/ 中三个文件安装到 /usr/local/lib/minecraft-recovery（目录 0755、文件 0644），
-把 minecraft-backup.conf 复制到 /etc/supervisor/conf.d/，让现有 Supervisor reread 并 update minecraft-backup。
-校验后按需清理临时明文副本。种子测试目录 cherry-seed-check、运行时管道及 SQLite 临时日志不纳入归档。
+恢复备份任务时，从已核验且仅管理员可写的源码副本中取得 minecraft_backup.py、minecraft-restore.txt 和 minecraft-backup.conf。
+归档中由游戏用户解包的 recovery/ 仅供核对。不要以管理员身份执行其中的文件。
+以 root 将上述可信副本安装到 /usr/local/lib/minecraft-recovery（目录 0755、文件 0644，均归 root），
+把已核验的 minecraft-backup.conf 复制到 /etc/supervisor/conf.d/，让现有 Supervisor reread 并 update minecraft-backup。
+校验后按需清理临时明文副本。运行时管道及 SQLite 临时日志不纳入归档。

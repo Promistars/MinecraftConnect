@@ -73,7 +73,7 @@ partial class MinecraftConnect
     {
         try
         {
-            Console.WriteLine("热点测试 · Tailscale。请先关闭学校 VPN。");
+            Console.WriteLine("Tailscale 线路测试");
             string key = BoundToken();
             var status = Json.Deserialize<Dictionary<string,object>>(TailCli("status --json", 12000));
             if ((string)status["BackendState"] != "Running") throw new IOException("请先登录并连接 Tailscale。");

@@ -70,7 +70,12 @@ partial class MinecraftConnect
 
     static async Task<double> Sample(Uri target, string key)
     {
-        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12)))
+        return await TimedSample(target, key, 12);
+    }
+
+    static async Task<double> TimedSample(Uri target, string key, int seconds)
+    {
+        using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(seconds)))
         {
             var wire = new ProbeWire {Stop=timeout.Token};
             if (target == null)
