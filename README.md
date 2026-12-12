@@ -6,7 +6,7 @@ MinecraftConnect 让好友用本机地址连接自建的 Minecraft Java 服务�
 
 [系统架构](#系统架构) · [首次绑定](#首次绑定) · [双线路切换](#双线路切换) · [账号与换机](#账号与换机) · [部署](#部署) · [验收与排障](#验收与排障) · [备份恢复](#备份恢复)
 
-> 这是供自行部署的源码。仓库中的域名、证书指纹和 SSH 主机公钥使用示例值。服主需要准备游戏服务端、配置公网入口并编译客户端。玩家从自己服主提供的 `/mc` 页面下载对应版本。
+> 这是供自行部署的源码。仓库中的域名、转发端口和证书指纹使用示例值。服主需要准备游戏服务端、配置公网入口并编译客户端。玩家从自己服主提供的 `/mc` 页面下载对应版本。
 
 ## 系统架构
 
@@ -91,7 +91,7 @@ sequenceDiagram
 1. **登记身份。** [invite_gate.py](invite_gate.py) 的 `reserve()` 使用 SQLite 写事务预留昵称，检查已有绑定、OP、白名单、用户缓存和封禁记录。`claim()` 用临时文件替换白名单，通过 `paper-console.fifo` 发送命令，再从 `fabric-console.log` 读取重载结果。
 2. **打开连接。** 每次连接都用 `OPEN` 提交设备凭证。网关对照凭证摘要、激活状态和白名单中的昵称及 UUID。收到 `OK` 只说明设备验证通过，游戏登录还有一次检查。
 3. **区分服务器列表与真实登录。** `preface()` 读取 Minecraft 握手中的连接意图。状态查询只允许状态请求和可选 Ping。登录则检查协议号、登录包格式和昵称，实际昵称必须与设备绑定完全一致。
-4. **双向转发。** 网关把已检查的首包交给游戏服，再并行转发两个方向的字节流。任一方向结束时，网关会收尾另一方向并移除会话。状态查询的 Pong 由验证网关返回，测速结果反映到网关的往返时间。
+4. **双向转发。** 网关把已检查的首包交给游戏服，再并行转发两个方向的字节流。任一方向结束时，网关会收尾另一方向并移除会话。状态查询的 Pong 由验证网关返回，列表显示的延迟反映到网关的往返时间。
 
 这也解释了为什么服务器列表能显示人数，进服时却可能被拒绝。列表查询不包含玩家昵称，登录包才包含待核对的身份。
 
@@ -108,7 +108,7 @@ sequenceDiagram
 | 主线路失败后的 30 秒内 | 当前工具进程里的新连接直接走备用线路。冷却期结束后，下次连接重新尝试主线路 |
 | 已进服后线路中断 | 当前游戏会话结束。玩家重新加入时，工具再为新连接选择线路 |
 
-主线路由 [mefrp_gate.py](mefrp_gate.py) 终止 TLS，隧道负责 TCP 透传。备用线路由 [mc_web.py](mc_web.py) 将二进制 WebSocket 消息转成字节流。两条线路都需要通过同一套设备和昵称检查。
+主线路使用 ME Frp 转发 TCP 流量，由 [mefrp_gate.py](mefrp_gate.py) 终止 TLS。备用线路由 [mc_web.py](mc_web.py) 将二进制 WebSocket 消息转成字节流。两条线路都需要通过同一套设备和昵称检查。
 
 ### Windows 工具如何与网页配合
 
@@ -135,7 +135,7 @@ python3 invite_gate.py transfer PLAYER_NAME
 
 **普通玩家的原邀请码也能用来换绑。** 请单独发送并妥善保存。签发换机码时，旧电脑仍可使用。新电脑成功提交后，如果确认消息丢失，只有已登记的新凭证可以重试同一次换机。
 
-数据库 `invites.sqlite3` 的三张表分别记录邀请码与设备凭证摘要（`invites`）、换机码状态（`transfers`）和可选 SSH 公钥关联（`transport_keys`）。邀请码和设备凭证使用 SHA-256 摘要存储。游戏中的身份沿用昵称对应的离线 UUID，OP 权限由 `ops.json` 管理。
+日常绑定和换机使用 `invites.sqlite3` 中的两张表。`invites` 保存昵称、激活状态以及邀请码和设备凭证的 SHA-256 摘要，`transfers` 记录换机码摘要、签发时的设备绑定、到期时间和使用状态。游戏中的身份沿用昵称对应的离线 UUID，OP 权限由 `ops.json` 管理。
 
 ## 部署
 
@@ -154,8 +154,7 @@ python3 invite_gate.py transfer PLAYER_NAME
 ├── mc-web/
 │   ├── mc_web.py
 │   ├── mc.html
-│   ├── p2p_probe.py
-│   └── p2p.html
+│   └── …                       # 网页服务导入的配套模块
 ├── mc-mefrp/
 │   └── mefrp_gate.py
 └── mc-tailnet/
@@ -183,10 +182,17 @@ test -p paper-console.fifo || mkfifo -m 600 paper-console.fifo
 
 ### 2. 启动验证网关和网站
 
-在游戏根目录执行以下命令。三个常驻服务各自使用独立终端或进程管理器。网页模块启动时会导入 P2P 诊断模块，因此还需要 `aiortc`。
+从源码仓库根目录把网页入口、配套模块和页面一起复制到服务目录。网页服务启动时会导入配套模块，需要安装下列两个 Python 依赖。
 
 ```sh
+mkdir -p /srv/MineCraft/mc-web
+cp mc_web.py *_probe.py *.html /srv/MineCraft/mc-web/
 python3 -m pip install aiohttp aiortc
+```
+
+切换到游戏根目录 `/srv/MineCraft`，分别在独立终端或进程管理器中启动以下三个服务。
+
+```sh
 python3 invite_gate.py serve
 (cd mc-web && python3 mc_web.py)
 (cd mc-mefrp && python3 mefrp_gate.py)
@@ -201,9 +207,9 @@ python3 invite_gate.py serve
 
 | 源码位置 | 需要替换的示例值 |
 | --- | --- |
-| [MinecraftConnect.cs](MinecraftConnect.cs)、[TailTest.cs](TailTest.cs) | 把 `mc.example.com` 替换为网页域名，保留 `/mc` 路径 |
+| [MinecraftConnect.cs](MinecraftConnect.cs) | 把 `mc.example.com` 替换为网页域名，保留 `/mc` 路径 |
 | [MinecraftConnect.cs](MinecraftConnect.cs) | 把 `relay.example.com` 和 `25569` 替换为隧道对外地址和端口 |
-| [TailTest.cs](TailTest.cs) | 将 `REPLACE_WITH_CERTIFICATE_SHA256` 替换为叶证书 DER 字节的 SHA-256。主程序和测试程序共用此常量 |
+| [TailTest.cs](TailTest.cs) | 将 `REPLACE_WITH_CERTIFICATE_SHA256` 替换为叶证书 DER 字节的 SHA-256。主程序通过该常量校验 TCP 入口的身份 |
 
 在游戏主机上计算指纹，结果为无分隔符的大写十六进制字符串。
 
@@ -246,14 +252,3 @@ openssl x509 -in mc-tailnet/tls.crt -noout -fingerprint -sha256 | cut -d= -f2 | 
 4. **恢复演练。** 在隔离目录解包，核对玩家数据、白名单、OP 和设备绑定，再用独立回环端口启动恢复副本。正式切换前保留原目录。详细步骤见 [整服恢复说明](minecraft-restore.txt)。
 
 备份包含私有运行数据。恢复需要匹配的解密私钥，请将密钥与归档分开保管。公网域名、隧道供应商账号和外部平台配置需要另行恢复。
-
-## 可选诊断工具
-
-以下功能需要单独配置。默认游戏连接只在 TCP 主线路与 WSS 备用线路之间选择。
-
-- **双线路测速**　[MeTest.cs](MeTest.cs) 交替查询两条线路，各采样 12 次，报告成功次数、中位数和 P95。编译符号为 `ME_TEST`，下载文件名为 `MinecraftMeTest.exe`。
-- **SSH 转发**　[DirectTransport.cs](DirectTransport.cs) 与 [ssh_authorized_key.py](ssh_authorized_key.py) 负责主机公钥校验与设备公钥授权。配置示例主机、端口、主机公钥和受限转发账号，只允许访问本机验证端口。编译符号为 `SSH_TEST`，文件名为 `MinecraftSSHTest.exe`。
-- **Tailscale**　[tailnet/main.go](tailnet/main.go) 使用 tsnet 校验对端节点身份。[TailTest.cs](TailTest.cs) 提供客户端测试。部署前配置 Go 模块、tailscale.com 依赖以及网页服务中的 `ExampleOwner`。编译符号为 `TAIL_TEST`，文件名为 `MinecraftTailTest.exe`。
-- **WebRTC**　[p2p_probe.py](p2p_probe.py) 签发 90 秒内有效的一次性票据，[p2p.html](p2p.html) 使用数据通道探测直连。信令成功与数据通道连通是两个独立的检查点。
-
-如需发布前三种测试程序，参考构建脚本为编译器添加相应的 `/define` 参数和输出文件名，把程序放在 `mc-web` 目录。WebRTC 测试可通过主程序的 `--p2p` 参数启动。
