@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>直连测速 · FriendsMC</title>
+<style>body{margin:8vh auto;padding:24px;max-width:42em;background:#f7f6ef;color:#173e32;font:18px/1.7 system-ui,sans-serif}h1{font-size:2em}output{display:block;padding:18px;background:#fff;border-left:4px solid #407758;white-space:pre-line}</style>
+<h1>与 服务器 的直连测速</h1><output id="result" aria-live="polite">准备握手…</output>
+<p>测量电脑到服务器的往返时间。测试结束后可以关闭本页。如需重测，请在上次握手 45 秒后再次打开测速工具。</p>
+<script>
+const ticket = location.hash.slice(1);
+history.replaceState(null, "", location.pathname + location.search);
+const out = document.getElementById("result");
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+function until(test, ms, message) {
+  return (async () => {
+    const end = performance.now() + ms;
+    while (!test()) {
+      if (performance.now() >= end) throw Error(message);
+      await delay(50);
+    }
+  })();
+}
+async function run() {
+  if (!/^[0-9a-f]{64}$/.test(ticket)) throw Error("请在已绑定的电脑上双击测速工具。");
+  const pc = new RTCPeerConnection({iceServers:[{urls:"stun:stun.cloudflare.com:3478"}]});
+  const iceStates = [pc.iceConnectionState];
+  pc.oniceconnectionstatechange = () => iceStates.push(pc.iceConnectionState);
+  function mapped(sdp) {
+    return sdp.split(/\r?\n/).filter(line => line.startsWith("a=candidate:") && / udp /i.test(line) && / typ srflx\b/.test(line)).length;
+  }
+  try {
+    const dc = pc.createDataChannel("latency", {ordered:false,maxRetransmits:0});
+    out.textContent = "正在发现可用网络地址…";
+    await pc.setLocalDescription(await pc.createOffer());
+    await Promise.race([until(() => pc.iceGatheringState === "complete", 10000, "地址发现超时"), delay(8000)]);
+    out.textContent = "正在通过 Cloudflare 交换连接信息…";
+    const offer = pc.localDescription.sdp;
+    const res = await fetch("/mc?probe=offer", {method:"POST",headers:{Authorization:"Bearer "+ticket},body:offer,cache:"no-store",signal:AbortSignal.timeout(20000)});
+    if (!res.ok) throw Error("握手失败（HTTP "+res.status+"）。请重新打开工具。");
+    const answer = await res.text();
+    await pc.setRemoteDescription({type:"answer",sdp:answer});
+    out.textContent = "握手成功，正在尝试 UDP 直连…";
+    const counts = new Map();
+    async function readCounts() {
+      try {
+        const stats = await pc.getStats();
+        stats.forEach(row => {
+          if (row.type !== "candidate-pair") return;
+          const saved = counts.get(row.id) || {};
+          for (const field of ["requestsSent","responsesReceived","requestsReceived","responsesSent"]) {
+            if (Number.isFinite(row[field])) saved[field] = Math.max(saved[field] || 0,row[field]);
+          }
+          counts.set(row.id,saved);
+        });
+      } catch {}
+    }
+    function total(field) {
+      const values = Array.from(counts.values(), row => row[field]);
+      return values.length && values.every(Number.isFinite) ? values.reduce((a,b)=>a+b,0) : "未提供";
+    }
+    const timer = setInterval(readCounts, 1000);
+    try {
+      await until(() => dc.readyState === "open", 30000, "直连等待超时");
+    } catch (error) {
+      const ice = pc.iceConnectionState;
+      const dtls = pc.sctp && pc.sctp.transport ? pc.sctp.transport.state : "未知";
+      const pathSeen = [...iceStates,ice].some(state => state === "connected" || state === "completed");
+      const stage = pathSeen ? "已建立过 UDP 路径，数据通道未打开。" : "30 秒内未确认可用的 UDP 路径。";
+      await readCounts();
+      throw Error("握手成功。"+stage+"往返延迟无法测量。\n"
+        +"ICE 状态："+[...new Set([...iceStates,ice])].join(" → ")+"\nDTLS 状态："+dtls
+        +"\n发出的 STUN 映射地址数：本机 "+mapped(offer)+"，服务器 "+mapped(answer)
+        +"\n本机发起检查 "+total("requestsSent")+"，收到应答 "+total("responsesReceived")
+        +"\n本机收到对端检查 "+total("requestsReceived")+"，发出应答 "+total("responsesSent"));
+    } finally {clearInterval(timer);}
+    const samples = [], pending = new Map();
+    dc.onmessage = event => {
+      if (pending.has(event.data)) {
+        samples.push(performance.now()-pending.get(event.data));
+        pending.delete(event.data);
+      }
+    };
+    const sent = 12;
+    for (let i=0; i<sent; i++) {
+      const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), n=>n.toString(16).padStart(2,"0")).join("");
+      pending.set(nonce,performance.now());
+      dc.send(nonce);
+      out.textContent = "直连通道已打开，正在测速 "+(i+1)+"/"+sent+"…";
+      await delay(250);
+    }
+    if (samples.length < sent) await delay(1800);
+    if (!samples.length) throw Error("直连通道已打开，但未收到测速回包。往返延迟无法测量。");
+    samples.sort((a,b)=>a-b);
+    const n=samples.length, median=(samples[Math.floor((n-1)/2)]+samples[Math.floor(n/2)])/2;
+    out.textContent = "直连成功 · UDP · 无中转\n往返延迟中位数 "+median.toFixed(1)+" ms\n最低 "+samples[0].toFixed(1)+" ms，最高 "+samples[n-1].toFixed(1)+" ms\n收到 "+n+"/"+sent+" 个测速回包";
+  } finally {pc.close();}
+}
+run().catch(error => {out.textContent = "测试结束 · 未确认直连\n"+error.message;});
+</script></html>

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minecraft 好友联机 · Friends Server</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:#263733;background:#f7f6ef;font:16px/1.7 "DM Sans","Microsoft YaHei",system-ui,sans-serif}a{color:#195a48;text-underline-offset:4px}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #be5414;outline-offset:4px}nav,main,footer{max-width:1120px;margin:auto;padding:0 28px}nav{display:flex;align-items:center;justify-content:space-between;height:70px}nav b{font: bold 20px Georgia,serif;color:#213f35}.grass{display:inline-block;width:19px;height:19px;vertical-align:-2px;margin-right:10px;background:linear-gradient(#88ad53 30%,#47784b 30% 45%,#936a47 45% 72%,#765039 72%);box-shadow:3px 3px #3c4738}nav a{font-size:14px;font-weight:bold}.hero{background:#183e3b;color:#fff6da;display:grid;grid-template-columns:1fr 1fr;align-items:center;overflow:hidden;border-bottom:7px solid #91ae70}.intro{padding:42px 0 42px clamp(22px,4vw,54px);z-index:1}.edition{font:700 14px/1.5 Consolas,monospace;letter-spacing:.1em;color:#b2d7b8}h1{font-size:clamp(36px,5vw,64px);line-height:1.09;letter-spacing:-.045em;margin:12px 0 16px}h1 span{display:block;font:900 .63em/1.3 "Arial Black",system-ui,sans-serif;letter-spacing:-.03em;color:#c5e9ab}.intro p{max-width:31em;color:#e0e9db}.btn,button{display:inline-block;background:#cef198;padding:10px 18px;border:2px solid #283e30;border-bottom-width:5px;font:inherit;font-weight:750;color:#193824;text-decoration:none;cursor:pointer}.actions{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}.actions .alt{color:#daf2c9;font-size:14px}.intro .hint{font-size:14px;margin-bottom:0}.quick #notice:empty{display:none}[hidden]{display:none!important}.btn:hover,button:hover{background:#e0ffb1}.art{width:100%;height:auto;image-rendering:pixelated;display:block}.quick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;padding:18px clamp(18px,4vw,54px);background:#e6edda;border-bottom:1px solid #b3c5a2}.quick code{font-size:1.18em}.quick button{font-size:14px;padding:4px 14px;background:#fffdf4}.body{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(265px,1fr);gap:clamp(30px,6vw,78px);padding:22px 0 42px}h2{font-size:26px;letter-spacing:-.03em;margin:18px 0 12px}h3{font-size:18px;margin:0}p{margin:6px 0 14px}ol{list-style:none;padding:0;counter-reset:step}li{counter-increment:step;position:relative;padding:0 0 19px 54px}li:before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:0;background:#345948;color:#e1f4ca;border-bottom:4px solid #203a30;padding:3px 7px;font:700 18px/1.5 Consolas,monospace}li+li{border-top:1px solid #cdd3c1;padding-top:16px}li+li:before{top:16px}code{font-family:Consolas,monospace;overflow-wrap:anywhere}aside{align-self:start;border-top:5px solid #a9bf87;background:#eeeee3;padding:0 22px 18px}summary{font-weight:bold;padding:12px 0;cursor:pointer}details{border-top:1px solid #c7ceba}details p{font-size:15px}footer{padding-bottom:28px;color:#566456;font-size:14px}#guide{scroll-margin-top:16px}
+nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
+.hero{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr)}
+.intro{padding:clamp(24px,3.5vw,52px) 0 clamp(24px,3.5vw,52px) clamp(22px,4vw,54px)}
+.intro .hint:empty{display:none}
+.art{justify-self:center;max-width:34rem}
+.quick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.quick>span:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
+.quick code{white-space:nowrap}
+.quick #notice{grid-column:1/-1;font-size:14px}
+.quick button,.actions a{min-height:44px}
+.actions a{display:inline-flex;align-items:center}
+.body{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,5vw,68px)}
+.body>*{min-width:0}
+@media(max-width:58rem){
+  .body{grid-template-columns:1fr;gap:14px;max-width:48rem;margin-inline:auto}
+  .intro{padding-left:24px}
+  nav{height:58px}
+}
+@media(max-width:38rem){
+  .hero{grid-template-columns:minmax(0,1fr) 42%;align-items:center;padding:20px clamp(14px,4vw,24px);row-gap:4px}
+  .intro{display:contents}
+  .edition{grid-area:1/1;align-self:end;font-size:12px}
+  h1{grid-area:2/1;align-self:start;font-size:clamp(32px,8vw,46px);margin:4px 0}
+  .art{grid-area:1/2/3/3}
+  .intro>p,.actions,#remember{grid-column:1/-1}
+  .intro>p{margin:8px 0}
+  .actions{gap:0 12px}
+  .btn{padding:8px 12px}
+  #remember{justify-self:start}
+  .quick{padding:12px clamp(12px,4vw,24px)}
+  .quick code{font-size:1rem}
+  .quick button{padding-inline:10px}
+  li{padding-left:42px}
+  aside{padding-inline:16px}
+}
+@media(max-width:26rem){
+  .actions{display:grid;grid-template-columns:1fr;width:100%}
+  .actions a{justify-content:center}
+  .quick>span:first-child{display:grid;gap:0;font-size:14px}
+}
+#first-run-warning{scroll-margin-block-start:24px;border-radius:3px;transition:background-color .18s ease,box-shadow .18s ease}
+#first-run-warning strong{white-space:nowrap}
+#first-run-warning.is-highlighted{background:#fff3bb;box-shadow:0 0 0 6px #fff3bb,0 0 0 8px #856014}
+@media(prefers-reduced-motion:reduce){#first-run-warning{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>Friends Server</b><a href="#guide">进服教程 ↓</a></nav><main>
+<header class="hero"><div class="intro"><div class="edition">JAVA EDITION · 26.4</div><h1><span>Minecraft</span>好友联机</h1><p>首次下载建议使用 Microsoft Edge，并保持浏览器和 Windows 的默认安全防护。Chrome 可能会拦截下载；如果看到危险提示，请暂停下载并联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 首次下载联机工具</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
+<div class="quick"><span>默认游戏地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span id="notice" role="status"></span></div>
+<div class="body"><section id="guide"><h2>第一次进服</h2><ol><li><h3>打开工具，绑定你的昵称</h3><p>点击上方按钮下载工具，再双击 <code>MinecraftConnect.exe</code>。如果 Windows 弹出 SmartScreen 提示，先看<a href="#first-run-warning">首次运行提示说明</a>。输入服主单独发给你的邀请码，按回车，再输入你在 PCL2 使用的昵称。昵称区分大小写，可用 3–16 位英文字母、数字或下划线。</p></li>
+<li><h3>看到“已验证”后，启动游戏</h3><p>验证通过后，地址会直接显示在 EXE 窗口，首次登记也无需切回网页。在这个窗口按 <kbd>C</kbd>，看到“已复制”后再启动游戏。在 PCL2 选择 Java 版 <b>26.4</b> 的 Fabric 实例，核对 Fabric Loader <b>0.20.1</b> 和 Fabric API <b>0.169.3+26.4</b>，再以刚绑定的昵称启动。</p></li>
+<li><h3>添加服务器，加入世界</h3><p>打开「多人游戏 → 添加服务器」，名称可以填 Friends Server，在游戏地址栏按 <kbd>Ctrl+V</kbd> 粘贴刚复制的完整地址。默认是 <code>127.0.0.1:25565</code>；端口被占用时，工具会自动分配其他端口。点「完成」，在列表中选中它并加入。游玩期间保持联机工具开启。</p></li></ol>
+
+<h2>下次回来</h2><p>在同一 Windows 用户的常用浏览器打开本页，点击「启动联机工具」，在浏览器提示中选择「打开」。如果游戏工具已经开着，直接回到游戏即可。看到“已验证”后，从游戏的多人列表加入上次保存的服务器。更新工具前请先关闭旧窗口。</p></section>
+<aside><h2>联机帮助</h2><section id="first-run-warning"><h3>Windows 首次运行提示</h3><p>如果下载或扫描时已经提示“危险下载”、病毒或具体威胁，请停止并联系服主，保留浏览器和 Windows 安全防护。</p><p>如果唯一的提示是双击后 SmartScreen 显示“Windows 已保护你的电脑”，点击<strong>更多信息</strong>查看应用与发布者。当前工具未签名。确认来自服主提供的本站下载页、核对过发布版本且你信任该文件后，可以选择<strong>仍要运行</strong>。无法确认时请选择“不运行”。</p></section><details open><summary>下载的 exe 可以移动或删除吗？</summary><p>可以。首次运行新版工具，完成设备验证和网页启动登记后，先关闭工具，就可以移动、改名或删除下载文件夹里的 <code>MinecraftConnect.exe</code>。网页启动用的是工具为当前 Windows 用户保存的另一份副本，请保留工具自动创建的本地应用数据文件夹，里面也保存着设备凭证。</p></details>
+<details><summary>点「启动联机工具」没反应，怎么修复？</summary><p>先看任务栏。如果工具窗口已经显示“已验证”，直接进游戏即可。如果浏览器弹出“打开应用”提示，请选择「打开」。换了浏览器时，可点「已装过？直接启动」。</p><p>仍然打不开时，先关闭已有的联机工具窗口，在本页点<a href="/mc/download" download="MinecraftConnect.exe">重新下载 Windows 版</a>，用原来的 Windows 用户双击运行一次。验证通过后，工具会重新保存启动副本并登记网页启动方式。关闭工具，再回到本页点「启动联机工具」测试。</p></details>
+<details open><summary>怎么确认走的是主线路？</summary><p>加入时看工具窗口的“本次连接”。工具优先连接主 ME Frp，地址已内置。主入口连不上会自动尝试 Cloudflare。游玩途中掉线，回到多人列表重新加入即可。</p></details>
+<details><summary>换了电脑怎么办？</summary><p>普通好友在新电脑输入原专属邀请码和原昵称即可换绑。成功后旧设备凭证失效。持有码和昵称的人可以换绑，请私下保存邀请码。</p><p>服主和其他 OP 请使用一次性换机码。普通好友也可向服主领取，有效期 24 小时。</p></details>
+<details><summary>能只开网页，用 PCL2 进服吗？</summary><p>当前入口需要 Windows 工具在电脑上接收游戏连接并验证设备。新版工具首次验证通过后会登记到当前 Windows 用户。看到服务器地址后，直接在工具窗口按 C 复制。想让网页记住安装状态，可在本页点「工具已打开，记住这台电脑」。如果你用另一个浏览器，点「已装过？直接启动」。如果用的是旧版，请先关闭旧窗口，下载并运行一次新版。</p></details>
+<details><summary>游戏里连不上怎么办？</summary><p>先看工具是否显示“已验证”，再核对游戏昵称和服务器地址。如果已有工具完成验证，重复打开时，新提示窗口也会显示实际地址，按 C 即可复制，再按回车关闭提示窗口。若提示原窗口正在启动，请先返回原窗口完成验证。如果本次地址和游戏里保存的不同，请编辑服务器地址，或用「直接连接」输入本次地址。</p></details>
+</aside></div></main><footer>Friends Server · Minecraft 好友服务器</footer>
+<script>
+const warningSection=document.getElementById('first-run-warning');
+let warningTimer;
+function highlightWarning(){
+ clearTimeout(warningTimer);
+ warningSection.classList.add('is-highlighted');
+ warningTimer=setTimeout(()=>warningSection.classList.remove('is-highlighted'),3000);
+}
+document.querySelector('a[href="#first-run-warning"]').addEventListener('click',highlightWarning);
+if(location.hash==='#first-run-warning') highlightWarning();
+const launch=document.getElementById('launch'),alt=document.getElementById('alternate'),statusLine=document.getElementById('launch-status');
+const protocol='friendsmc-mc://launch/',download='/mc/download',key='friendsmc.launcher.ready.v1';
+let ready=false;
+try{ready=localStorage.getItem(key)==='1';}catch{}
+if(location.hash==='#friendsmc-launcher-ready'){
+ ready=true;try{localStorage.setItem(key,'1');}catch{}
+ history.replaceState(null,'',location.pathname+location.search);
+ statusLine.textContent='联机工具已就绪。保持工具窗口开启，现在可以回到游戏。';
+}
+if(ready){
+ launch.href=protocol;launch.removeAttribute('download');launch.textContent='▶ 启动联机工具';
+ alt.href=download;alt.download='MinecraftConnect.exe';alt.textContent='重新下载 Windows 版';
+}
+alt.hidden=false;
+const remember=document.getElementById('remember');
+remember.onclick=()=>{try{localStorage.setItem(key,'1');location.reload();}catch{statusLine.textContent='此浏览器无法保存设置。下次仍可点“已装过？直接启动”。';}};
+
+for(const link of [launch,alt])link.addEventListener('click',()=>{
+ remember.hidden=ready;
+ statusLine.textContent=link.getAttribute('href')===protocol?'请在浏览器提示中选择“打开”。如果没有响应，请下载并运行一次最新版。':'下载后请双击 MinecraftConnect.exe，按窗口提示完成验证。';
+});
+const copy=document.getElementById('copy');
+copy.hidden=false;
+copy.onclick=async()=>{const address=document.getElementById('address');let msg;try{await navigator.clipboard.writeText(address.textContent);msg='已复制游戏地址';}catch{const range=document.createRange();range.selectNodeContents(address);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);msg='已选中地址，请手动复制';}document.getElementById('notice').textContent=msg;};
+// Pixel diorama. Draw voxels from the back of the island toward the viewer.
+const g=document.getElementById('world').getContext('2d');
+let seed=41;
+function rand(){seed=seed*16807%2147483647;return seed/2147483647;}
+function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h);}
+function face(points,color){g.fillStyle=color;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();}
+for(let i=0;i<62;i++){const x=Math.floor(rand()*316),y=Math.floor(rand()*147);rect(x,y,1,1,'#799c8b');}
+rect(252,17,15,15,'#fff1ae');rect(258,15,11,12,'#183e3b');
+const colors={grass:['#99be65','#72864c','#526d46'],soil:['#a2855b','#95714e','#77593f'],stone:['#929b8b','#717d72','#586863'],ore:['#a9bcb4','#619b9c','#488380'],wood:['#a67e57','#846248','#624d3f'],plank:['#e2bb83','#c59461','#a07755'],roof:['#9baaa0','#627e79','#51645f'],window:['#ffe8a5','#ffd276','#eab77a'],pink:['#ffcabd','#e9a2ae','#c18094'],rose:['#ffd9cf','#f7b5b9','#dd94a3'],water:['#7ccbc2','#63b4b3','#4a979d'],flower:['#fff0bf','#e4c98a','#c69c78']};
+const vox=new Map();
+function place(x,y,z,kind){vox.set([x,y,z].join(','),{x,y,z,kind});}
+for(let x=0;x<16;x++)for(let y=0;y<13;y++){
+ const edge=Math.min(x,15-x,y,12-y), corner=Math.abs(x-7.5)+Math.abs(y-6);
+ if(corner>12||corner>10&&rand()<.23)continue;
+ const stream=x===11||x===12;
+ const depth=Math.floor(2+Math.min(edge,2)+rand()*2);
+ for(let z=-depth;z<=0;z++)place(x,y,z,z===0?(stream?'water':'grass'):z===-1?'soil':rand()<.055?'ore':'stone');
+ if(stream&&y===12)for(let z=-5;z<0;z++)place(x,y,z,'water');
+}
+for(let x=3;x<8;x++)for(let y=3;y<7;y++)for(let z=1;z<4;z++)
+ place(x,y,z,(z===2&&(x===7&&y===4||y===6&&x===4))?'window':x===3||x===7||x===5&&y===6?'wood':'plank');
+for(let y=2;y<8;y++)for(let x=2;x<=8;x++)place(x,y,4+Math.min(x-2,8-x),'roof');
+function tree(x,y,h){for(let z=1;z<=h;z++)place(x,y,z,'wood');
+ for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){
+ if(Math.abs(dx)+Math.abs(dy)>3)continue;
+ const height=h+(Math.abs(dx)+Math.abs(dy)<2?2:1);
+ for(let z=h;z<=height;z++)place(x+dx,y+dy,z,rand()<.5?'pink':'rose');
+ }}
+tree(10,2,6);tree(2,9,4);tree(14,7,4);
+for(const {x,y,z,kind} of [...vox.values()].sort((a,b)=>a.x+a.y-b.x-b.y||a.z-b.z)){
+ const px=150+(x-y)*8,py=78+(x+y)*4-z*7,c=colors[kind];
+ face([[px-8,py],[px,py+4],[px,py+11],[px-8,py+7]],c[1]);
+ face([[px,py+4],[px+8,py],[px+8,py+7],[px,py+11]],c[2]);
+ face([[px,py-4],[px+8,py],[px,py+4],[px-8,py]],c[0]);
+ if(kind==='grass'&&rand()<.35){rect(px-2,py-1,2,1,'#afcc75');if(rand()<.2)rect(px-1,py-3,2,2,'#ffdae3');}
+ if((kind==='pink'||kind==='rose')&&rand()<.6)rect(px-2,py-1,3,1,'#ffe4d9');
+ if(kind==='plank')rect(px-6,py+5,3,1,'#ae8059');
+ if(kind==='water')rect(px-2,py,4,1,'#a6ded0');
+}
+</script>
+</body></html>

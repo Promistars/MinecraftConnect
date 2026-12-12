@@ -1,0 +1,31 @@
+Minecraft 整服恢复
+
+每 6 小时保存一份，保留最近 12 份已经校验的快照。手动立即备份：
+  /usr/bin/python3 /usr/local/lib/minecraft-recovery/minecraft_backup.py once
+日志：/var/log/minecraft-backup.log
+备份：/mnt/backups/minecraft-recovery/mc-<UTC时间>/{manifest.json,server.cms}
+密钥依赖：/etc/minecraft-recovery/{private.pem,recipient.pem}。
+异机或灾难恢复需要同时取得备份和匹配的密钥。
+
+先选择快照，将 server.cms 的 sha256sum 与 manifest.json 的 archive_sha256 核对。
+在管理员专用临时目录（权限 0700，umask 077）解密，替换以下路径：
+  openssl cms -decrypt -binary -inform DER -in /选定快照/server.cms -inkey /密钥目录/private.pem -recip /密钥目录/recipient.pem -out server.tar.gz
+核对 server.tar.gz 的 sha256sum 与 tar_gz_sha256。将明文归档交给 MineCraft 用户，在空目录以该用户解包：
+  tar -xzf /私有临时目录/server.tar.gz
+归档含 MineCraft/、recovery/。前者是服务器数据，后者包含备份脚本、调度配置及此说明。
+先在隔离目录验证 world、invites.sqlite3 和白名单，再切换。正式恢复前停止已有游戏、网关和转发进程，
+保留原目录，恢复 MineCraft/ 到 /srv/MineCraft，所有者为 MineCraft。
+从该目录以 MineCraft 创建命令管道（首次恢复时执行一次）：
+  mkfifo -m 600 paper-console.fifo
+以下为各服务的实际前台启动方式，每项应独立使用原有守护方式或专用终端运行，账户均为 MineCraft：
+  ./java25/bin/java -XX:ActiveProcessorCount=8 -Xms1G -Xmx4G -jar fabric-26.4/fabric-server-launch.jar nogui <>paper-console.fifo >>fabric-console.log 2>&1
+  /usr/bin/python3 invite_gate.py serve
+  (cd mc-web && PYTHONPATH="$PWD/vendor:$PWD" /usr/bin/python3 mc_web.py)
+  (cd mc-mefrp && /usr/bin/python3 mefrp_gate.py)
+  (cd mc-mefrp && ./frpc -c relay.toml)
+  (cd mc-tailnet && ./mc-tailnet-server)
+验证服务器就绪、白名单和 OP、/mc 下载、主线路和 Cloudflare 游戏线路。
+仅在正式切换时启动公网连接器。宿主机的公网窗口、域名、Cloudflare 及 ME Frp 平台配置由相应平台维护。
+恢复备份任务时，以 root 将 recovery/ 中三个文件安装到 /usr/local/lib/minecraft-recovery（目录 0755、文件 0644），
+把 minecraft-backup.conf 复制到 /etc/supervisor/conf.d/，让现有 Supervisor reread 并 update minecraft-backup。
+校验后按需清理临时明文副本。种子测试目录 cherry-seed-check、运行时管道及 SQLite 临时日志不纳入归档。
