@@ -1,0 +1,868 @@
+(() => {
+'use strict';
+const $=id=>document.getElementById(id), root=$('hub'), view=$('hub-view'), msg=$('hub-msg');
+let state, tab='world', metric='play', who, chart='tps', member, working, timer, clean=()=>{}, last=0;
+const dims={overworld:'主世界',the_nether:'下界',the_end:'末地'};
+const labels={play:'游玩时长',mined:'挖掘方块',distance:'移动距离',kills:'生物击杀',deaths:'死亡次数',achievements:'进度'};
+const charts={tps:['TPS',1],mspt:['每刻耗时 · ms',2],heap:['堆内存 · MiB',3],gc:['GC 累计 · ms',4],chunk:['区块峰值 · ms',5],bj:['线路一 · ms',6],wh:['线路二 · ms',7],sh:['线路三 · ms',8]};
+function el(tag,cls,...kids){
+ const x=document.createElement(tag);if(cls)x.className=cls;
+ x.append(...kids.filter(n=>n!=null));return x;
+}
+const div=(cls,...args)=>el('div',cls,...args), row=(...a)=>div('h-row',...a), line=(...a)=>div('h-line',...a);
+const b=t=>el('b','',t), hint=t=>el('p','h-hint',t), section=(title,...a)=>div('h-section',el('h3','',title),...a), empty=t=>div('h-empty',t);
+const stamp=t=>!t?'暂无记录':new Date(typeof t==='number'?t*1000:t).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+const value=(n,k=0)=>Number.isFinite(n)?n.toFixed(k):'—';
+function flash(t){clearTimeout(timer);msg.textContent=t;timer=setTimeout(()=>{msg.textContent='';},7500);}
+function button(title,fn,cls){
+ const x=el('button',cls,title);x.type='button';
+ x.onclick=async()=>{if(x.disabled)return;x.disabled=true;try{await fn();}catch(e){flash(e.message);}finally{x.disabled=false;}};
+ return x;
+}
+function select(options,key,fn){
+ const s=el('select');Object.keys(options).forEach(k=>s.add(new Option(options[k],k)));s.value=key;s.onchange=()=>fn(s.value);return s;
+}
+function input(ph,type='text',max=40){
+ const x=el('input');x.type=type;x.placeholder=ph;x.setAttribute('aria-label',ph);x.required=true;if(type==='text')x.maxLength=max;return x;
+}
+function form(fields,title,fn){
+ const submit=el('button','h-main',title),f=el('form','',...fields,submit);
+ f.onsubmit=async e=>{e.preventDefault();if(submit.disabled)return;submit.disabled=true;try{await fn();}catch(ex){flash(ex.message);}finally{submit.disabled=false;}};return f;
+}
+const card=(label,v,note,cls='')=>div('h-card '+cls,b(label),el('strong','',v),note?hint(note):null);
+function face(p){const img=el('img','h-face');img.alt='';img.src=p.face;return img;}
+function roster(data){
+ const count=$('online-count'),people=$('players');
+ people.replaceChildren();
+ if(!data){count.textContent='授权后查看在线玩家';return;}
+ if(!data.ready){count.textContent='暂未收到游戏服在线数据';return;}
+ const players=data.players.filter(p=>p.online);
+ count.textContent='在线玩家  '+players.length+(data.limit?' / '+data.limit:'');
+ if(!players.length)people.textContent='暂无白名单玩家在线';
+ for(const p of players)people.append(el('span','player',p.face?face(p):null,p.name));
+}
+const url=op=>'/mc?hub='+op;
+async function api(op,body){
+ const active=member;
+ if(!active)throw Error('请先授权。');
+ const opts={cache:'no-store',credentials:'same-origin'};
+ if(op==='state')opts.signal=AbortSignal.timeout(10000);
+ if(op==='routes')opts.signal=AbortSignal.timeout(20000);
+ if(body!==undefined)Object.assign(opts,{method:'POST',headers:{'X-FriendsMC-Action':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
+ const r=await fetch(url(op),opts);
+ if(member!==active)throw Error('登录状态已变化。');
+ if(r.status===401){document.dispatchEvent(new Event('friendsmc-expired'));throw Error('请重新授权。');}
+ if(r.status===403 && op!=='state' && state?.admin && tab==='admin'){
+  renewAdmin();
+  throw Error('管理授权已过期。重新授权后请再次确认操作。');
+ }
+ if(!r.ok){const t=await r.text();throw Error(t.length<110&&!t.includes('<')?t:'操作未完成，请稍后再试。');}
+ return r.json();
+}
+function lock(){
+ member=working=state=who=null;last=0;tab='world';clean();clean=()=>{};
+ layer='overworld';cameras.clear();
+ for(const tile of terrain.values())cancelTile(tile);
+ terrain.clear();tileEpoch++;
+ roster(null);
+ view.replaceChildren();$('hub-tabs').replaceChildren();$('hub-content').hidden=$('hub-load').hidden=true;
+ clearTimeout(timer);msg.textContent='';
+ $('hub-photo').close();$('hub-photo').querySelector('img').removeAttribute('src');
+}
+function loading(text,retry=false){
+ $('hub-load').hidden=!text;
+ $('hub-load-text').textContent=text;
+ $('hub-retry').hidden=!retry;
+}
+async function update(force=false,authArea=''){
+ const active=member;
+ if(!active)return;
+ if(working===active){
+  if(force)setTimeout(()=>{if(member===active)update(true);},350);
+  return;
+ }
+ working=active;
+ if(!state || !$('hub-load').hidden)loading('已授权，正在加载生存手册…');
+ try{
+  // Only the read is retried. In particular, never repeat pairing or mutations.
+  const old=state;
+  let data;
+  for(let attempt=0;attempt<2;attempt++){
+   try{data=await api('state');break;}
+   catch(e){
+    if(member!==active)return;
+    if(attempt)throw e;
+    if(!old)loading('已授权，正在重新加载生存手册…');
+    await new Promise(resolve=>setTimeout(resolve,550));
+    if(member!==active)return;
+   }
+  }
+  if(member!==active)return;
+  if(data.me!==member.name){document.dispatchEvent(new Event('friendsmc-expired'));return;}
+  state=data;
+  roster(data);
+  loading('');$('hub-content').hidden=false;
+  const me=state.players.find(p=>p.name===state.me);
+  $('hub-who').replaceChildren(...(me?[face(me)]:[]),state.me+(state.admin?' · 服主':'')+' · 已授权');
+  if(!old||old.me!==state.me||old.admin!==state.admin||force||tab==='status')show(tab);
+  else if(authArea && tab==='admin' && $('hub-reauth')){
+   if(view.querySelector('.h-section')){
+    $('admin-renew').remove();
+    if($('hub-routes'))$('hub-routes').hidden=false;
+    if($('hub-traffic'))$('hub-traffic').hidden=false;
+    if($('hub-backups'))$('hub-backups').hidden=false;
+    flash('管理授权已更新，请再次确认刚才的操作。');
+   }else show('admin');
+  }
+  else if(tab==='world')drawmap();
+  else if(tab==='admin' && $('hub-backups') && !$('hub-reauth')){
+   const panel=$('hub-backups');
+   const result=await api('admin');
+   if(member===active && panel.isConnected)renderBackups(panel,result.backups);
+   if(member===active && panel.isConnected && result.traffic && $('hub-traffic') &&
+      !$('hub-traffic').querySelector('details[open]'))renderTraffic($('hub-traffic'),result.traffic);
+  }
+ }catch(e){
+  if(member===active&&tab!=='admin'&&state)$('online-count').textContent='在线名单暂未更新';
+  if(member===active)loading(state?'手册暂时无法更新，保留上次数据。':'已授权，手册暂时加载失败。仍可使用皮肤衣柜。',true);
+ }
+ finally{
+  if(working===active){
+   working=null;last=Date.now();
+   document.dispatchEvent(new CustomEvent('friendsmc-handbook-ready',{detail:authArea}));
+  }
+ }
+}
+async function save(op,data,result='已保存'){
+ await api(op,data);await update(true);flash(result);
+}
+function show(k){
+ clean();clean=()=>{};tab=k;
+ const tabs={world:'世界地图',rank:'玩家榜',pins:'坐标',photos:'相册',news:'公告',status:'服况'};
+ if(state.admin)tabs.admin='服主管理';
+ if(!Object.hasOwn(tabs,k))tab='world';
+ $('hub-tabs').replaceChildren(...Object.keys(tabs).map(id=>{
+  const a=button(tabs[id],()=>show(id));a.setAttribute('aria-pressed',id===tab);return a;
+ }));
+ view.replaceChildren();({world,rank,pins,photos,news,status,admin})[tab]();
+}
+const maps={
+ overworld:{name:'主世界',home:[0,0],zoom:.64,tip:'粉色为出生点，浅绿为共享位置。'},
+ the_nether:{name:'下界中层',home:[0,0],zoom:1.35,tip:'从 Y=96 向下找有两格净空的地面或熔岩面。暗红色为封闭区域。'},
+ nether_roof:{name:'下界基岩上层',home:[0,0],zoom:1.35,tip:'显示 Y≥128 的建筑和道路。灰色为基岩顶，暗红色为基岩缺口。'},
+ the_end:{name:'末地',home:[0,0],zoom:1.15,tip:'淡黄色为末地石，深紫色为虚空。缩小地图可查看外岛。'}
+};
+let layer='overworld',drawmap=()=>{};
+const cameras=new Map();
+const pinLayer=p=>p.world==='the_nether'&&p.y>=128?'nether_roof':p.world;
+const cameraKey=(id=layer)=>id==='nether_roof'?'the_nether':id;
+// Keep private images in this page only. The server's no-store policy stays intact.
+const terrain=new Map(),tileLimit=48;
+let onScreen=new Set(),tileEpoch=0;
+function cancelTile(tile){
+ if(!tile.pending)return;
+ tile.pending.onload=tile.pending.onerror=null;
+ tile.pending.removeAttribute('src');
+ tile.pending=null;
+}
+function terrainTile(key,version,background=false){
+ let tile=terrain.get(key);
+ if(!tile)tile={};
+ terrain.delete(key);terrain.set(key,tile);
+ if(tile.version===version){
+  if(tile.pending&&!background)tile.pending.fetchPriority='high';
+  if(tile.pending||!tile.failedAt||Date.now()-tile.failedAt<10000)return tile;
+ }
+ cancelTile(tile);
+ const img=new Image();
+ tile.version=version;tile.pending=img;tile.failedAt=0;
+ img.fetchPriority=background?'low':'high';
+ img.onload=img.onerror=()=>{
+  if(tile.pending!==img)return;
+  tile.pending=null;img.onload=img.onerror=null;
+  // Replace the previous image only after its new version has loaded.
+  if(img.naturalWidth)tile.image=img;
+  else tile.failedAt=Date.now();
+  if(onScreen.has(key))drawmap();
+ };
+ // A new authorization must not reuse the document's previous Image resources.
+ img.src=url('tile&'+key+'&v='+version+'&epoch='+tileEpoch);
+ return tile;
+}
+function trimTerrain(){
+ for(const [key,tile] of terrain){
+  if(terrain.size<=tileLimit)break;
+  if(!onScreen.has(key)){cancelTile(tile);terrain.delete(key);}
+ }
+}
+const atlasFor=id=>id==='overworld'?state.atlas:state.atlas.layers?.[id];
+function inView(atlas,center,scale,w,h){
+ const result=[];
+ for(const [rx,rz,v] of atlas?.tiles||[]){
+  const dx=(rx*512+256-center[0])*scale,dz=(rz*512+256-center[1])*scale;
+  if(Math.abs(dx)>=w/2+256*scale||Math.abs(dz)>=h/2+256*scale)continue;
+  result.push({rx,rz,v,key:'x='+(rx+(atlas.offset||0))+'&z='+rz,distance:dx*dx+dz*dz});
+ }
+ return result.sort((a,b)=>a.distance-b.distance);
+}
+function world(){
+ const spec=maps[layer],main=layer==='overworld';
+ const camera=cameraKey();
+ let {center,scale}=cameras.get(camera)||{center:spec.home,scale:spec.zoom};
+ const tabs=div('h-layers');
+ tabs.setAttribute('role','group');tabs.setAttribute('aria-label','地图图层');
+ for(const [id,item] of Object.entries(maps)){
+  const btn=button(item.name,()=>{
+   if(layer===id)return;
+   layer=id;show('world');
+   view.querySelector('.h-layers [aria-pressed=true]').focus({preventScroll:true});
+  });
+  btn.dataset.layer=id;btn.setAttribute('aria-pressed',layer===id);tabs.append(btn);
+ }
+ const map=div('h-map'),canvas=el('canvas'),ctx=canvas.getContext('2d'),coord=div('h-coord');
+ const note=div('h-map-note'),scanned=hint('');
+ note.setAttribute('role','status');note.hidden=true;
+ canvas.setAttribute('aria-label',spec.name+'地图，可拖动，用滚轮或加减按钮缩放');
+ map.append(canvas,coord,div('h-north','北 ↑'),note);
+ let raf,drag,warmTimer;
+ function warm(){
+  const network=navigator.connection;
+  if(document.hidden||!canvas.isConnected||network?.saveData||['slow-2g','2g'].includes(network?.effectiveType))return;
+  // Warm only the next viewport, prioritizing the matching Nether level.
+  const other=Object.keys(maps).filter(id=>id!==layer);
+  other.sort((a,b)=>Number(cameraKey(b)===camera)-Number(cameraKey(a)===camera));
+  let slots=2;
+  for(const tile of terrain.values())if(tile.pending)slots--;
+  for(const id of other){
+   const target=cameraKey(id)===camera?{center,scale}:cameras.get(cameraKey(id));
+   const near=inView(atlasFor(id),target?.center||maps[id].home,target?.scale||maps[id].zoom,
+                     canvas.clientWidth,canvas.clientHeight);
+   for(const {key,v} of near.slice(0,6)){
+    if(terrain.has(key))continue;
+    if(slots<=0){warmTimer=setTimeout(warm,250);return;}
+    terrainTile(key,v,true);trimTerrain();slots--;
+   }
+  }
+ }
+ function draw(){
+  clearTimeout(warmTimer);
+  const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+  const px=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=w*px;canvas.height=h*px;ctx.scale(px,px);ctx.imageSmoothingEnabled=false;
+  const X=x=>Math.round(w/2+(x-center[0])*scale),Z=z=>Math.round(h/2+(z-center[1])*scale);
+  const atlas=atlasFor(layer);
+  const tiles=atlas?.tiles||[];
+  scanned.textContent='地形扫描 '+stamp(atlas?.at)+' · 拖动探索，滚轮缩放。网格为未测绘区域。';
+  const visible=inView(atlas,center,scale,w,h);
+  onScreen=new Set(visible.map(t=>t.key));
+  let loading=0,failed=0,painted=0;
+  for(const {rx,rz,v,key} of visible){
+   const x=X(rx*512),z=Z(rz*512),x1=X(rx*512+512),z1=Z(rz*512+512);
+   const tile=terrainTile(key,v);
+   if(tile.pending)loading++;
+   if(tile.failedAt)failed++;
+   if(tile.image){ctx.drawImage(tile.image,x,z,x1-x,z1-z);painted++;}
+  }
+  trimTerrain();
+  if(!loading&&!failed&&visible.length<=tileLimit-18)warmTimer=setTimeout(warm,450);
+  note.textContent=!tiles.length?'该图层暂无已测绘区块':!visible.length?'此处暂无地图，试试缩小或回到中心':
+   failed?'部分地图更新失败，稍后自动重试':!painted?'正在加载地形…':'';
+  note.hidden=!note.textContent;
+  function marker(x,z,t,color){
+   const left=X(x),top=Z(z);
+   if(left<0||top<0||left>w||top>h)return;
+   ctx.font='bold 12px "Microsoft YaHei",sans-serif';ctx.textAlign='center';
+   const tw=ctx.measureText(t).width+12;
+   ctx.fillStyle='#173531ed';ctx.fillRect(left-tw/2,top-31,tw,21);ctx.fillRect(left-6,top-6,12,12);
+   ctx.fillStyle=color;ctx.fillRect(left-4,top-4,8,8);ctx.fillText(t,left,top-16);
+  }
+  if(main)marker(0,0,'出生点','#ffd6df');
+  state.board.pins.filter(p=>pinLayer(p)===layer).forEach(p=>marker(p.x,p.z,p.title,'#ffe18d'));
+  if(main)state.players.forEach(p=>{if(p.position?.dimension==='minecraft:overworld')marker(p.position.x,p.position.z,p.name,'#a8f3cd');});
+  coord.textContent='X '+Math.round(center[0])+'   Z '+Math.round(center[1])+'   ·   '+Math.round(scale*100)+'%';
+ }
+ drawmap=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(draw);};
+ const zoom=(n,x=0,y=0)=>{
+  const s=Math.min(5,Math.max(.075,scale*n));
+  center=[center[0]+x*(1/scale-1/s),center[1]+y*(1/scale-1/s)];scale=s;drawmap();
+ };
+ canvas.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?.8:1.25,e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);};
+ canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...center];};
+ canvas.onpointermove=e=>{
+  if(drag){center=[drag[2]-(e.clientX-drag[0])/scale,drag[3]-(e.clientY-drag[1])/scale];drawmap();}
+  else coord.textContent='X '+Math.floor(center[0]+(e.offsetX-canvas.clientWidth/2)/scale)+'   Z '+Math.floor(center[1]+(e.offsetY-canvas.clientHeight/2)/scale);
+ };
+ canvas.onpointercancel=canvas.onpointerup=canvas.onlostpointercapture=()=>{drag=null;};
+ const zoomers=row(button('−',()=>zoom(.7)),button('＋',()=>zoom(1.45)),button(main?'出生点':'回到原点',()=>{center=spec.home;scale=spec.zoom;drawmap();}));
+ zoomers.classList.add('h-zoom');
+ zoomers.children[0].setAttribute('aria-label','缩小');zoomers.children[1].setAttribute('aria-label','放大');
+ const share=state.board.share.includes(state.me);
+ view.append(div('h-map-bar',tabs,zoomers),map,
+   line(hint(spec.tip),main?button(share?'停止共享我的位置':'向队友共享我的位置',()=>{
+   if(!share&&!confirm('允许已认证的队友在地图上查看你在线时的主世界位置？可随时关闭。'))return;
+    return save('share',{on:!share},share?'已停止共享位置':'已向队友共享位置');
+   }):null),scanned);
+ const obs=new ResizeObserver(drawmap);obs.observe(canvas);draw();
+ clean=()=>{cameras.set(camera,{center,scale});obs.disconnect();cancelAnimationFrame(raf);clearTimeout(warmTimer);onScreen.clear();trimTerrain();drawmap=()=>{};};
+}
+const num=(p,k)=>k==='achievements'?p.achievements.length:p[k];
+function display(p,k){return k==='play'?(p.play/3600).toFixed(1)+' h':k==='distance'?(p.distance/1000).toFixed(1)+' km':num(p,k).toLocaleString('zh-CN');}
+function portrait(p){
+ const c=el('canvas'),im=new Image();c.width=16;c.height=32;c.setAttribute('aria-label',p.name+' 的皮肤');
+ im.onload=()=>{
+  const ctx=c.getContext('2d');
+  for(const [sx,sy,w,h,x,y] of [[8,8,8,8,4,0],[40,8,8,8,4,0],[20,20,8,12,4,8],[20,36,8,12,4,8],[44,20,4,12,0,8],[44,36,4,12,0,8],[36,52,4,12,12,8],[52,52,4,12,12,8],[4,20,4,12,4,20],[4,36,4,12,4,20],[20,52,4,12,8,20],[4,52,4,12,8,20]])ctx.drawImage(im,sx,sy,w,h,x,y,w,h);
+ };im.src=url('skin&who='+encodeURIComponent(p.name)+'&v='+p.avatar);return c;
+}
+function rank(){
+ const list=[...state.players].sort((a,b)=>num(b,metric)-num(a,metric));
+ if(!list.length){view.append(empty('还没有统计记录。'));return;}
+ const p=list.find(x=>x.name===(who||state.me))||list[0];
+ const ranks=div('h-rank',...list.map((a,i)=>{
+  const r=button('',()=>{who=a.name;show('rank');});r.setAttribute('aria-pressed',a.name===p.name);
+  r.replaceChildren(b(String(i+1)),face(a),b(a.name),display(a,metric));return r;
+ }));
+ const info=div('',div('h-profile',portrait(p),div('',b(p.name),div('',p.online?'在线':'离线'),div('','首次记录 '+stamp(p.first)))),
+  ...Object.keys(labels).map(k=>line(labels[k],b(display(p,k)))));
+ const ad=el('details','',el('summary','','已完成进度 · '+p.achievements.length),...p.achievements.map(a=>el('span','h-tag',a)));
+ info.append(ad);
+ view.append(line(b('玩家排行榜'),select(labels,metric,k=>{metric=k;show('rank');})),hint('选择玩家查看个人主页。数据来自游戏存档，首次记录以保留的进服日志为准。'),div('h-split',ranks,info));
+}
+function remove(x,key){
+ if(x.by!==state.me&&!state.admin)return null;
+ return button('移除',()=>{if(confirm('确认移除这条内容？'))return save('remove',{id:x.id,category:key},'已移除');},'h-danger');
+}
+function pins(){
+ const title=input('位置名称','text',26),x=input('X','number'),y=input('Y','number'),z=input('Z','number'),dir=select(dims,'overworld',()=>{});
+ y.min=-64;y.max=319;
+ view.append(b('公共坐标'),hint('只对本服已验证的队友可见。请先征得建造者同意，再分享私人基地或机器位置。'),
+ form([title,dir,x,y,z],'收藏坐标',()=>save('pin',{title:title.value,x:+x.value,y:+y.value,z:+z.value,world:dir.value})));
+ if(!state.board.pins.length)view.append(empty('还没有公共坐标。可以先记下第一座农场的位置。'));
+ for(const item of state.board.pins){
+  const xyz=[item.x,item.y,item.z].join(' ');
+  view.append(line(div('',b(item.title),hint(maps[pinLayer(item)].name+' · '+xyz+' · '+item.by)),
+    row(button('定位',()=>{layer=pinLayer(item);cameras.set(cameraKey(),{center:[item.x,item.z],scale:1.6});show('world');view.scrollIntoView({block:'nearest'});}),
+    button('复制坐标',async()=>{await navigator.clipboard.writeText(xyz);flash('坐标已复制');}),remove(item,'pins'))));
+ }
+}
+function photos(){
+ const file=input('选择游戏截图','file'),title=input('截图标题');
+ file.accept='image/png,image/jpeg,image/webp';
+ view.append(b('服务器相册'),hint('仅本服成员可看。请检查截图里的聊天和坐标。每人最多 30 张，上传后会移除图片元数据。'),
+ form([file,title],'上传截图',async()=>{
+  const f=file.files[0];if(!f||f.size>16*1024*1024)throw Error('请选择 16 MB 以内的图片。');
+  const im=await createImageBitmap(f),c=el('canvas');
+  let blob,scale=Math.min(1600/im.width,1100/im.height,1);
+  for(let i=0;i<4;i++){
+   c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));
+   c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+   blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.88));
+   if(blob&&blob.size<1000000)break;scale*=.75;
+  }
+  im.close();if(!blob||blob.size>=1000000)throw Error('请压缩图片后再试。');
+  await save('upload&title='+encodeURIComponent(title.value),blob,'已发布到队友相册');
+ }));
+ const gallery=div('h-gallery');
+ if(!state.board.photos.length)view.append(empty('还没有截图。来记录第一台机器吧。'));
+ for(const item of state.board.photos){
+  const img=el('img');img.loading='lazy';img.alt=item.title;img.src=url('photo&id='+item.id);
+  const open=button('',()=>{const d=$('hub-photo');d.querySelector('img').src=img.src;d.showModal();},'h-photo-btn');open.append(img);
+  gallery.append(div('h-card',open,line(b(item.title),remove(item,'photos')),hint(item.by+' · '+stamp(item.at))));
+ }
+ view.append(gallery);
+}
+function news(){
+ view.append(b('服主公告'));
+ for(const a of state.board.notices)view.append(line(div('',b(a.text),hint(a.by+' · '+stamp(a.at))),remove(a,'notices')));
+ const guide=(title,body,href,text)=>{
+   const link=el('a','',text);link.href=href;
+   return div('h-card',b(title),el('p','',body),link);
+ };
+ view.append(div('h-grid',
+  guide('启动器更新','重新打开平时使用的 EXE，等更新完成再进服。新版会保留上一版备份。','#mods-guide','查看更新步骤'),
+  guide('背包整理与交易','背包整理已改用 Inventory Profiles Next。首次交易前，可在村民交易界面按 C 刷新。','#mod-tips','查看游戏快捷键'),
+  guide('假人挂机','把食物放在假人普通背包。饥饿值降到 16 或以下会自动进食，随后继续原动作。','#survival-guide','查看假人和墓碑说明')));
+}
+function plot(){
+ const series=state.graph,idx=charts[chart][1];
+ const samples=series.map(p=>p[idx]).filter(Number.isFinite), high=Math.max(1,...samples,chart==='tps'?20:0);
+ const canvas=el('canvas','h-chart');canvas.width=1000;canvas.height=170;const ctx=canvas.getContext('2d');
+ ctx.strokeStyle='#48695a';ctx.lineWidth=1;
+ for(let y=18;y<=158;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1000,y);ctx.stroke();}
+ ctx.strokeStyle='#c9ee95';ctx.lineWidth=3;ctx.beginPath();let started=false;
+ series.forEach((point,i)=>{
+  if(!Number.isFinite(point[idx])){started=false;return;}
+  const x=(i+120-series.length)*1000/119,y=158-140*point[idx]/high;
+  if(started)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+  ctx.fillStyle='#c9ee95';ctx.fillRect(x-2,y-2,4,4);started=true;
+ });
+ ctx.stroke();if(!samples.length){ctx.fillStyle='#fff2ca';ctx.font='22px sans-serif';ctx.fillText('暂无活动样本',30,90);}
+ return div('',line(b('最近一小时'),select(Object.fromEntries(Object.entries(charts).map(([k,v])=>[k,v[0]])),chart,k=>{chart=k;show('status');})),
+ canvas,div('h-chart-label','−60 min',samples.length?'最高 '+value(Math.max(...samples),1):'空服暂停或采样中','现在'));
+}
+function status(){
+ const p=state.pulse;
+ view.append(line(b(!state.ready?'暂未收到采样':p.paused?'空服暂停':('运行中 · '+state.players.filter(x=>x.online).length+' 人在线')),hint('采样 '+stamp(p.at))),
+ div('h-stats',card('TPS',p.paused?'暂停':value(p.tps,1)),card('平均 MSPT',value(p.mspt,2),'P95 '+value(p.p95,2)+' ms'),
+ card('堆内存',value(p.heap)+' MiB','上限 '+value(p.heapMax)+' MiB'),card('GC 次数',value(p.gc),'累计 '+value(p.gcMs)+' ms'),
+ card('区块载入',value(p.chunks)+' 个','近一次采样 · 峰值 '+value(p.chunkPeak,1)+' ms'),
+ ...Object.keys({线路一:1,线路二:1,线路三:1}).map(n=>card(n+'线路',Number.isFinite(state.routes[n])?state.routes[n]+' ms':'未响应','服务器回环'))),
+ hint('线路数值是服务器经各节点返回本服的 TLS 握手耗时。你电脑到服务器的实测延迟请看联机工具。'),plot());
+}
+function renewAdmin(){
+ if($('hub-routes'))$('hub-routes').hidden=true;
+ if($('hub-traffic'))$('hub-traffic').hidden=true;
+ if($('hub-backups'))$('hub-backups').hidden=true;
+ if($('hub-reauth'))return;
+ const action=el('button','h-main','重新授权');
+ action.type='button';action.id='hub-reauth';action.dataset.mcAuth='admin';
+ const status=div('auth-status');status.id='admin-auth-status';status.setAttribute('role','status');
+ const panel=div('h-card',row(b('管理授权已过期'),action),status);
+ panel.id='admin-renew';
+ if(view.querySelector('.h-section'))view.append(panel);
+ else view.replaceChildren(panel);
+}
+function renderBackups(panel,report){
+ const backups=report.records||[],recent=backups[0];
+ const label={failed:'上次备份失败，系统会自动重试。',running:'正在备份并校验，请稍候。',waiting:'备份已排队，状态会自动刷新。',
+  ready:'最近一次备份已通过校验。',
+  deferred:'等待连续无人 60 秒，最迟 '+stamp(report.deadline)+' 执行。'};
+ if(report.state==='running'||report.state==='waiting'||report.requested>report.completed)delete panel.dataset.sent;
+ const pending=Date.now()-Number(panel.dataset.sent)<25000;
+ const busy=pending||report.state==='running'||report.state==='waiting'||report.requested>report.completed;
+ const start=button('手动备份',async()=>{
+  panel.dataset.sent=Date.now();
+  try{await api('backup',{});}
+  catch(e){delete panel.dataset.sent;throw e;}
+  if(panel.isConnected)renderBackups(panel,{...report,state:'submitted'});
+ },'h-main');
+ start.disabled=busy||report.state==='submitted';
+ const policy=report.keep&&report.budget?'最多 '+report.keep+' 份，合计上限 '+bytes(report.budget)+'。':'';
+ const opened=panel.querySelector('details')?.open;
+ const duration=ms=>ms===0?'停服备份':('强制存档 '+value(ms/1000,2)+' 秒');
+ const details=el('details','',el('summary','','查看已校验的备份 · '+backups.length),
+  ...backups.map(x=>line(stamp(x.at),value(x.size/1048576)+' MiB',Number.isFinite(x.flushMs)?duration(x.flushMs):null)));
+ details.open=!!opened;
+ const ms=report.flushMs??recent?.flushMs;
+ const warning=ms>=2000?b('存档耗时较长，期间全服会出现卡顿。'):null;
+ panel.replaceChildren(line(el('h3','','整服备份'),start),b('最近备份 '+stamp(recent?.at)),
+  hint(pending||report.state==='submitted'?label.waiting:label[report.state]||'等待状态'),
+  hint('每 6 小时自动备份，优先等空服，最多延后 2 小时。'+policy+'已用 '+bytes(backups.reduce((s,x)=>s+x.size,0))+'。'),
+  ...(Number.isFinite(ms)?[line(duration(ms),warning)]:[]),details);
+}
+const traceColors=['#a7e59a','#ffbc74','#78d9ff','#f3a0c8','#c7b3ff','#ff8585','#7be4d3'];
+const traceReasons={initial:'首次选线',lost:'原线路断开',slow:'延迟升高',ack:'确认停滞',better:'择优切换',quota:'平台已停用'};
+const primaryRelayDate=t=>new Date(t+8*3600000).toISOString();
+const traceTime=(t,precise=false)=>primaryRelayDate(t).slice(11,precise?23:19);
+const traceStamp=t=>primaryRelayDate(t).slice(5,19).replace('T',' ');
+const ms=v=>Number.isFinite(v)?v+' ms':'—';
+
+function latencyPlot(data){
+ const canvas=el('canvas','rt-canvas'),surface=div('rt-surface',canvas);
+ canvas.tabIndex=0;
+ canvas.setAttribute('aria-label','各线路延迟峰值曲线，使用左右方向键查看时间点');
+ const legend=div('rt-legend'),readout=div('rt-readout');
+ const hidden=new Set(), {begin,end,step,series}=data;
+ const span=Math.max(end-begin,1);
+ const pins=data.changes.filter(c=>c[3]!=='initial');
+ series.forEach((s,i)=>{
+  const item=button('',()=>{
+   if(hidden.has(i))hidden.delete(i);
+   else if(series.some((other,j)=>j!==i&&other.count&&!hidden.has(j)))hidden.add(i);
+   item.setAttribute('aria-pressed',!hidden.has(i));
+   draw();
+  });
+  item.style.setProperty('--trace',traceColors[i]);
+  item.append(div('rt-name',el('i'),s.name),el('strong','',ms(s.median)),
+   el('small','',s.count?'P95 '+s.p95+' · 峰值 '+s.peak:'无采样'));
+  item.setAttribute('aria-pressed','true');
+  item.title=s.name+' · '+s.count+' 次采样，点击显示或隐藏';
+  if(!s.count)item.disabled=true;
+  legend.append(item);
+ });
+ const ctx=canvas.getContext('2d');
+ let cursor=null,width=0,left=0,right=0;
+ function draw(){
+  width=canvas.clientWidth;
+  if(!width)return;
+  const height=canvas.clientHeight,ratio=Math.min(2,devicePixelRatio||1);
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  ctx.scale(ratio,ratio);
+  const top=21,bottom=height-32;
+  const visible=series.filter((s,i)=>s.count&&!hidden.has(i));
+  const peak=Math.max(50,...visible.map(s=>s.peak));
+  const unit=10**Math.floor(Math.log10(peak/4));
+  const high=Math.ceil(peak/4/unit)*unit*4;
+  left=Math.max(41,(''+high).length*7+13);right=width-12;
+  const x=at=>left+(at-begin)/span*(right-left);
+  const y=v=>bottom-v/high*(bottom-top);
+  ctx.font='12px Consolas, monospace';ctx.textBaseline='middle';
+  ctx.textAlign='right';ctx.fillStyle='#c2dbcc';ctx.strokeStyle='#386056';
+  for(let n=0;n<=4;n++){
+   const v=n*high/4;
+   ctx.fillText(v,left-8,y(v));
+   ctx.beginPath();ctx.moveTo(left,y(v));ctx.lineTo(right,y(v));ctx.stroke();
+  }
+  const ticks=width<480?2:width<720?4:6;
+  for(let n=0;n<=ticks;n++){
+   const at=begin+span*n/ticks;
+   ctx.textAlign=n===0?'left':n===ticks?'right':'center';
+   ctx.fillText(traceTime(at).slice(0,span<=900000?8:5),x(at),height-14);
+  }
+  ctx.setLineDash([3,4]);ctx.strokeStyle='#ffe4a391';ctx.fillStyle='#ffe4a3';
+  for(const pixel of new Set(pins.map(c=>Math.round(x(c[0]))))){
+   ctx.beginPath();ctx.moveTo(pixel,top);ctx.lineTo(pixel,bottom);ctx.stroke();
+   ctx.fillRect(pixel-2,top-7,5,5);
+  }
+  ctx.setLineDash([]);ctx.lineWidth=1.8;ctx.lineJoin='round';
+  series.forEach((s,i)=>{
+   if(!s.count||hidden.has(i))return;
+   ctx.strokeStyle=ctx.fillStyle=traceColors[i];
+   ctx.beginPath();
+   let last=-1;
+   for(const [at,v] of s.points){
+    const slot=Math.floor((at-begin)/step);
+    if(last<0||slot!==last+1)ctx.moveTo(x(at),y(v));else ctx.lineTo(x(at),y(v));
+    ctx.fillRect(x(at)-1.3,y(v)-1.3,2.6,2.6);
+    last=slot;
+   }
+   ctx.stroke();
+  });
+  if(cursor===null){
+   readout.textContent='每 '+step/1000+' 秒取峰值（ms） · 虚线标记主线切换 · 指向或轻触曲线查看数值';
+   return;
+  }
+  ctx.strokeStyle='#fffde7';ctx.lineWidth=1;
+  ctx.beginPath();ctx.moveTo(x(cursor),top);ctx.lineTo(x(cursor),bottom);ctx.stroke();
+  const slot=Math.floor((cursor-begin)/step);
+  readout.replaceChildren(b(traceTime(begin+slot*step)+' 起'));
+  series.forEach((s,i)=>{
+   if(!s.count||hidden.has(i))return;
+   const point=s.points.find(pt=>Math.floor((pt[0]-begin)/step)===slot);
+   const label=el('span','',s.name+' '+ms(point?.[1]));
+   label.style.color=traceColors[i];readout.append(label);
+   if(point){
+    ctx.fillStyle=traceColors[i];ctx.fillRect(x(point[0])-3,y(point[1])-3,6,6);
+   }
+  });
+ }
+ function focus(at){
+  cursor=Math.min(end,Math.max(begin,at));
+  draw();
+ }
+ canvas.onpointermove=canvas.onpointerdown=e=>{
+  if(right>left)focus(begin+span*(e.clientX-canvas.getBoundingClientRect().left-left)/(right-left));
+ };
+ canvas.onkeydown=e=>{
+  if(e.key==='Escape'){cursor=null;draw();return;}
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  focus((cursor??begin)+(e.key==='ArrowLeft'?-step:step));
+ };
+ const observer=new ResizeObserver(draw);
+ observer.observe(canvas);
+ surface.append(readout);
+ const node=div('rt-plot',div('rt-caption','中位延迟（ms） · 点击线路可隐藏或显示'),legend,surface);
+ return {node,focus,dispose:()=>observer.disconnect()};
+}
+
+function routeChanges(changes,plot){
+ const list=div('rt-events'),pager=row(),box=div('rt-log',line(b('主线切换记录'),pager),list);
+ const size=6;
+ let page=0;
+ function render(){
+  list.replaceChildren();
+  for(const [at,from,to,reason,oldMs,newMs] of changes.slice(page*size,(page+1)*size)){
+   const entry=button('',()=>{
+    for(const sibling of list.children)sibling.removeAttribute('aria-current');
+    entry.setAttribute('aria-current','true');
+    if(plot){
+     plot.focus(at);
+     if(plot.node.getBoundingClientRect().top<0)plot.node.scrollIntoView({block:'nearest'});
+    }
+   });
+   entry.append(el('time','',traceStamp(at)+'.'+traceTime(at,true).slice(-3)),
+    b(from?from+' → '+to:to),el('span','',from?ms(oldMs)+' → '+ms(newMs):ms(newMs)),
+    el('span','rt-reason',traceReasons[reason]));
+   list.append(entry);
+  }
+  if(!changes.length)list.append(hint('此时段没有选线或切换记录。'));
+  if(changes.length>size){
+   const prev=button('上一页',()=>{page--;render();}),next=button('下一页',()=>{page++;render();});
+   prev.disabled=page===0;next.disabled=(page+1)*size>=changes.length;
+   pager.replaceChildren(prev,(page+1)+' / '+Math.ceil(changes.length/size),next);
+  }
+ }
+ render();
+ return box;
+}
+
+function routePanel(adminData){
+ const recent=adminData.routePlayers||{};
+ const names=new Set([...Object.keys(recent).sort((a,b)=>recent[b]-recent[a]),...adminData.people.map(p=>p.name)]);
+ const panel=section('玩家线路'),controls=div('rt-filter'),output=div('rt-output');
+ panel.id='hub-routes';panel.append(controls,output);
+ if(!names.size){output.append(empty('暂无已绑定的玩家。'));return panel;}
+ const person=el('select'),period=el('select');
+ for(const name of names)person.add(new Option(name,name));
+ for(const [id,title] of [['latest','最近上报'],['15','最近 15 分钟'],['60','最近 1 小时'],
+   ['360','最近 6 小时'],['1440','最近 24 小时'],['custom','自定义时间']])period.add(new Option(title,id));
+ const start=input('开始时间','datetime-local'),end=input('结束时间','datetime-local');
+ start.value=primaryRelayDate(Date.now()-3600000).slice(0,16);
+ end.value=primaryRelayDate(Date.now()).slice(0,16);
+ const field=(title,control)=>el('label','',el('span','',title),control);
+ const beginField=field('开始',start),endField=field('结束',end);
+ const query=button('查询',()=>load(),'h-main');
+ controls.append(field('玩家',person),field('时段 · 中国标准时间',period),beginField,endField,query);
+ let serial=0,plot;
+ clean=()=>{serial++;plot?.dispose();};
+ async function load(){
+  const id=++serial;
+  plot?.dispose();plot=null;
+  const custom=period.value==='custom';
+  beginField.hidden=endField.hidden=!custom;
+  const body={player:person.value,period:custom||period.value==='latest'?period.value:Number(period.value)};
+  if(custom){
+   body.begin=Date.parse(start.value+'+08:00');body.end=Date.parse(end.value+'+08:00');
+   if(!(body.begin<body.end)){output.replaceChildren(empty('请选择有效的起止时间。'));return;}
+   if(body.end-body.begin>86400000){output.replaceChildren(empty('请选择最近 7 天内的时段，每次最多 24 小时。'));return;}
+  }
+  output.replaceChildren(hint('正在读取线路记录…'));
+  try{
+   const data=await api('routes',body);
+   if(id!==serial||!panel.isConnected)return;
+   if(body.period==='latest'){
+    // Keep short sessions legible without changing any explicitly chosen range.
+    const first=Math.min(data.end,...data.series.map(s=>s.points[0]?.[0]??data.end),
+     data.changes.at(-1)?.[0]??data.end);
+    const trim=Math.floor((Math.min(first-data.step,data.end-15000)-data.begin)/data.step);
+    data.begin+=Math.max(0,trim)*data.step;
+   }
+   const switches=data.changes.filter(c=>c[3]!=='initial').length;
+   const span=traceStamp(data.begin)+' – '+traceStamp(data.end);
+   output.replaceChildren(line(b(data.player+' · 切换 '+switches+' 次'),hint(span+'（中国标准时间）')));
+   if(data.series.some(s=>s.count)){
+    plot=latencyPlot(data);
+    output.append(plot.node);
+   }else{
+    output.append(empty('此时段没有延迟采样。可查看「最近上报」，或确认玩家使用 1.9.2.0 及以上版本联机工具。'));
+   }
+   if(plot||data.changes.length)output.append(routeChanges(data.changes,plot));
+  }catch(e){
+   if(id===serial && panel.isConnected)output.replaceChildren(empty(e.message));
+  }
+ }
+ person.onchange=()=>load();
+ period.onchange=()=>load();
+ for(const field of [start,end])field.oninput=()=>{
+  serial++;plot?.dispose();plot=null;
+  output.replaceChildren(hint('时间已修改，点「查询」查看这段时间的记录。'));
+ };
+ queueMicrotask(()=>{if(panel.isConnected)load();});
+ return panel;
+}
+
+function bytes(n){
+ if(!Number.isFinite(n))return '未校准';
+ const i=n<1024?0:Math.min(4,Math.floor(Math.log2(n)/10));
+ return (n/1024**i).toFixed(i?2:0)+' '+['B','KiB','MiB','GiB','TiB'][i];
+}
+function dailyTraffic(panel,data){
+ const {daily,days}=data;
+ const pick=(key,title,options)=>{
+   const prev=panel.querySelector('.meter-'+key)?.value;
+   const control=select(options,prev&&Object.hasOwn(options,prev)?prev:'',draw);
+   control.className='meter-'+key;
+   control.setAttribute('aria-label',title);
+   return control;
+ };
+ const choices=(key,all)=>Object.fromEntries([['',all],...[...new Set(daily.map(r=>r[key]))].sort().map(x=>[x,x])]);
+ const player=pick('player','按玩家查看',choices('player','全部玩家'));
+ const route=pick('route','按线路查看',choices('route','全部线路'));
+ const day=pick('day','按日期查看',Object.fromEntries(days.map((d,i)=>[i?d:'',i?d:'今天 · '+d.slice(5)])));
+ const chart=div('meter-week'),summary=div('meter-summary'),detail=div('meter-breakdown');
+ const part=r=>r.covered===null?'未统计':bytes(r.reused+r.compressed)+(r.covered<r.up+r.down?' *':'');
+ const totals=items=>{
+   const t={up:0,down:0,covered:null,reused:0,compressed:0};
+   for(const r of items){
+     t.up+=r.up;t.down+=r.down;
+     if(r.covered!=null){
+       t.covered=(t.covered||0)+r.covered;t.reused+=r.reused;t.compressed+=r.compressed;
+     }
+   }
+   return t;
+ };
+ function draw(){
+   const selected=day.value||days[0];
+   const matches=daily.filter(r=>(!player.value||r.player===player.value)&&(!route.value||r.route===route.value));
+   const series=days.map(date=>{
+     const rows=matches.filter(r=>r.day===date),t=totals(rows);
+     return {date,rows,t,used:t.up+t.down,saved:t.reused+t.compressed};
+   });
+   const peak=Math.max(1,...series.map(x=>x.used+x.saved));
+   chart.replaceChildren(...series.slice().reverse().map(({date,rows,t,used,saved})=>{
+     const label=date+' · '+(rows.length?'实耗 '+bytes(used)+' · 节省 '+part(t):'无上报');
+     const bar=div('mw-bar');
+     for(const [cls,n] of [['mw-used',used],['mw-saved',saved]]){
+       const seg=div(cls);seg.style.height=(100*n/peak)+'%';bar.append(seg);
+     }
+     const btn=el('button','',bar,el('span','',date.slice(5).replace('-','/')));
+     btn.type='button';btn.title=label;btn.setAttribute('aria-label',label);
+     btn.setAttribute('aria-pressed',String(date===selected));
+     btn.onclick=()=>{day.value=date===days[0]?'':date;draw();};
+     return btn;
+   }));
+   const {rows,t,used,saved}=series.find(x=>x.date===selected);
+   if(!rows.length){
+     summary.replaceChildren(empty('这一天没有符合条件的上报记录。'));detail.replaceChildren();return;
+   }
+   const measured=t.covered!==null;
+   const rate=t.covered+saved>0?(100*saved/(t.covered+saved)).toFixed(1)+'%':'—';
+   summary.replaceChildren(div('meter-numbers',
+     card('实际收发',bytes(used),'上行 '+bytes(t.up)+' · 下行 '+bytes(t.down)),
+     card('已节省',part(t),measured?'缓存复用 '+bytes(t.reused)+' · 压缩 '+bytes(t.compressed):'需要 1.9.5.0 或更新版'),
+     card('节省率',rate,measured?'可统计的实际收发 '+bytes(t.covered):'缺少节省记录')),
+     measured&&t.covered<used?hint('* 有 '+bytes(used-t.covered)+' 来自旧版，仅计入实耗。'):'');
+   const heads=['玩家','线路','实际收发','已节省','缓存复用','压缩'];
+   const table=el('table','',el('thead','',el('tr','',...heads.map(h=>el('th','',h)))));
+   const body=el('tbody','');
+   for(const r of rows){
+     const vals=[r.player,r.route,bytes(r.up+r.down),part(r),r.covered===null?'—':bytes(r.reused),r.covered===null?'—':bytes(r.compressed)];
+     const tr=el('tr','',...vals.map((v,i)=>{
+       const td=el('td','',v);td.dataset.label=heads[i];return td;
+     }));
+     body.append(tr);
+   }
+   table.append(body);detail.replaceChildren(table);
+ }
+ draw();
+ return div('meter-daily',el('h3','','每日用量与节省'),hint('中国标准时间 · 最近 7 天 · 可同时筛选玩家和线路'),
+   div('meter-filters',day,player,route),
+   div('mw-key',el('span','','实际收发'),el('span','','已节省'),hint('点击日期查看明细')),
+   chart,summary,detail,
+   hint('只统计首次成功交付的缓存复用与压缩差额。节省率 = 已节省 ÷（可统计的实际收发 + 已节省）。降低视距、挂机和减少探测省下的数据无法直接测量，不计入。'));
+}
+function renderTraffic(panel,data){
+ const labels={pending:'待接入',normal:'正常',unknown:'按延迟选线',low:'节流',reserve:'尽量保留',off:'停用'};
+ const results={signed:'签到成功',already:'已签到',login:'需重新授权',challenge:'待签到，需完成验证',unconfirmed:'签到未确认',unavailable:'接口暂不可用',manual:'签到需在官网确认',setup:'待授权余额查询'};
+ const panels={'ME Frp':'https://www.mefrp.com/','樱花':'https://www.natfrp.com/user/','OpenFrp':'https://console.openfrp.net/'};
+ const grid=div('meter-grid');
+ const update=async body=>{
+   const latest=await api('traffic',body);
+   if(panel.isConnected){renderTraffic(panel,latest);flash('流量设置已保存，联机工具每 30 秒检查一次。');}
+ };
+ for(const p of data.pools){
+  const status=el('span','meter-status '+p.state,labels[p.state]);
+  const box=div('h-card',line(b(p.pool),status),hint('估算剩余'),el('strong','',bytes(p.left)));
+  const s=p.sync;
+  if(s){
+   const stale=data.at*1000-s.checked>3600000;
+   box.append(hint('上次检查 '+stamp(s.checked/1000)+' · '+(results[s.result]||'待确认')),
+     hint(s.observed?'平台读数 '+bytes(s.reading)+' · '+stamp(s.observed/1000):'尚未读到平台余额'));
+   if(stale)box.append(b('超过一小时未检查，请查看服务器同步任务。'));
+   if(s.observed!==s.checked)box.append(hint('本次未读到余额，继续使用原有估算。'));
+   if(s.observed===s.checked&&s.applied!==s.observed)box.append(hint('本次保留了手动设置。'));
+  }else box.append(hint('等待首次自动检查'));
+  if(panels[p.pool]){
+   const link=el('a','','打开官网签到 ↗');
+   link.href=panels[p.pool];link.target='_blank';link.rel='noopener noreferrer';box.append(link);
+  }
+  if(p.balance>0){
+   const bar=el('meter','');bar.min=0;bar.max=p.balance;bar.value=p.left;
+   bar.setAttribute('aria-label',p.pool+' 估算剩余流量占校准余额的比例');box.append(bar);
+  }
+  const days=p.left===null||!p.recent?null:p.left/p.recent;
+  box.append(line('今日',b(bytes(p.today))),line('本月',b(bytes(p.month))),
+    hint(p.at&&p.balance!==null?(s?.applied===p.at?'自动同步 ':'手动校准 ')+stamp(p.at/1000)+' · '+bytes(p.balance):'等待同步或手动校准'),
+    hint(days===null?'暂无可用天数估计':'按最近 24 个整点时段用量，约可用 '+(days>999?'999+':days.toFixed(1))+' 天'));
+  const amount=input('当前余额','number');amount.min='0';amount.max='1048576';amount.step='any';
+  const unit=select({GiB:'GiB',MiB:'MiB',GB:'GB',MB:'MB'},'GiB',()=>{});
+  unit.setAttribute('aria-label','余额单位');
+  const edit=el('details','',el('summary','','校准与调度'),
+    hint('两次同步之间可手动校准。手填 0 会持续暂停，清除校准可解除。单独暂停选线后，自动同步不会恢复选线。'),
+    form([amount,unit],'校准余额',async()=>{
+      const balance=Math.round(amount.valueAsNumber*({GiB:1073741824,MiB:1048576,GB:1e9,MB:1e6})[unit.value]);
+      if(!Number.isSafeInteger(balance)||balance<0)throw Error('请填写有效余额。');
+      if(confirm(p.pool+' 的余额将重设为 '+bytes(balance)+'，确定吗？'))await update({pool:p.pool,balance});
+    }));
+  edit.append(row(button('清除校准',async()=>{if(confirm('清除 '+p.pool+' 余额估算？'))await update({pool:p.pool,balance:null});}),
+    button(p.enabled?'暂停选线':'恢复选线',async()=>{
+     if(confirm((p.enabled?'暂停':'恢复')+p.pool+' 的全部线路？'))await update({pool:p.pool,enabled:!p.enabled});
+    })));
+  box.append(edit);grid.append(box);
+ }
+ const players=new Map(),routes=new Map();
+ for(const [name,route,up,down] of data.rows){
+   for(const [m,key] of [[players,name],[routes,route]]){
+     const t=m.get(key)||[0,0];t[0]+=up;t[1]+=down;m.set(key,t);
+   }
+ }
+ function usage(title,m){
+   return el('details','meter-list',el('summary','',title+' · '+m.size),
+     ...[...m].sort((a,b)=>b[1][0]+b[1][1]-a[1][0]-a[1][1]).map(([key,[up,down]])=>
+       line(b(key),el('span','','↑ '+bytes(up)+'　↓ '+bytes(down)),b(bytes(up+down)))),
+     m.size?null:hint('今日暂无新版工具的流量记录。'));
+ }
+ panel.replaceChildren(el('h3','','流量看板'),hint('中国标准时间 · '+stamp(data.at)+' 更新。按平台共享额度，ME Frp 三地合计。'),grid,
+   hint('服务器每 30 分钟查询已授权平台的余额。签到请在官网完成，奖励到账后随下次查询同步。OpenFrp 的余额接口不显示签到状态。'),
+   data.daily?dailyTraffic(panel,data):null,
+   usage('今日玩家用量（全部线路）',players),usage('今日各线路用量',routes),
+   hint('仅统计 1.9.3.0 起已上报的联机帧，含热备副本。短连接、未上报部分、握手与加密开销未计入。估算余额按校准值减去上报量，实际扣费以平台为准。'),
+   hint('低于 1 GiB 降低优先级，低于 256 MiB 尽量保留。估算耗尽仍可救急。停用后不再新选，现有主线等其他线路就绪再切换。'));
+}
+
+async function admin(){
+ view.append(hint('正在读取管理信息…'));
+ try{
+  const a=await api('admin');if(tab!=='admin'||!state)return;
+  const words=input('游戏和网页同时发布','text',140);
+  view.replaceChildren();
+  const code=div('h-card');code.hidden=true;
+  const reload=button('刷新',()=>show('admin'));
+  view.append(section('服务器管理',line(hint('仅服主可用。管理授权有效期为 15 分钟，过期后可在这里重新授权。'),reload),
+    form([words],'发布公告',async()=>{if(confirm('发到游戏聊天和公告栏？'))await save('notice',{text:words.value},'公告已发出');}),
+    line(b(a.maintenance?'已预约维护':'无人维护'),button(a.maintenance?'取消维护':'预约安全重启',()=>{
+      if(confirm(a.maintenance?'取消排队中的重启？':'连续无人 60 秒后先备份，再确认无人并重启，确定安排？'))return save(a.maintenance?'cancel':'schedule',{},a.maintenance?'已取消':'已预约无人重启');
+    })),
+    hint('正常手动停服会保持关闭。异常退出时守护器会在 10 分钟内最多尝试 3 次。')));
+  const archives=div('h-section');archives.id='hub-backups';archives.setAttribute('aria-live','polite');
+  renderBackups(archives,a.backups);view.append(archives);
+  if(a.traffic){
+   const meter=div('h-section');meter.id='hub-traffic';
+   renderTraffic(meter,a.traffic);view.append(meter);
+  }
+  view.append(routePanel(a));
+  const codes=el('details','',el('summary','','未使用的邀请码 · '+a.codes.length));
+  for(const key of a.codes)codes.append(line('编号 '+key,button('撤销',async()=>{
+   if(confirm('确认撤销此未使用的邀请码？'))await save('revoke',{key},'已撤销');},'h-danger')));
+  view.append(section('邀请码',line(hint('生成的原码只显示一次。下方编号用于核对与撤销。'),button('生成一个',async()=>{
+    const result=await api('issue',{});code.hidden=false;
+    code.replaceChildren(line(el('code','',result.code),button('复制',async()=>{await navigator.clipboard.writeText(result.code);flash('已复制');})),hint('编号 '+result.key+' · 刷新或离开本页后不再显示原码。刷新后可撤销。'));
+   })),code,codes));
+  const people=section('白名单与权限',hint('设备指纹来自当前绑定记录。调整 OP 前会核对近期备份，移出白名单会断开连接。'));
+  for(const p of a.people){
+   const controls=row(),desc=div('',b(p.name),hint((p.allowed?'已准入':'已停用')+' · '+(p.level?'OP '+p.level:'普通玩家')+' · 设备 '+p.device));
+   if(p.name!==state.me){
+    const send=async(change,label)=>{if(confirm('确定对 '+p.name+' 执行「'+label+'」？'))await save('role',{name:p.name,change},'已核对游戏服权限记录');};
+    if(p.allowed){
+     const lvl=select({'0':'普通玩家','1':'1 级','2':'2 级 · 游戏指令','3':'3 级 · 管理权限'},String(p.level),()=>{});
+     controls.append(lvl,button('应用',()=>send('level'+lvl.value,'权限改为 '+lvl.value+' 级')));
+    }
+    controls.append(button(p.allowed?'移出白名单':'恢复准入',()=>send(p.allowed?'deny':'allow',p.allowed?'移出白名单':'恢复准入'),p.allowed?'h-danger':''));
+   }else controls.append(b('服主 · 已保护'));
+   people.append(line(desc,controls));
+  }
+  view.append(people,section('最近的断线与重启',...a.events.slice(-10).reverse().map(x=>line(stamp(x[0]),x[1])),
+   a.events.length?null:hint('开始记录后暂无事件。')),section('控制台摘要',hint('只读 · 原日志时间为 UTC。省略聊天、凭证和地址。'),el('pre','',a.console.join('\n')||'暂无记录')));
+ }catch(e){if(tab==='admin' && state?.admin && !$('hub-reauth'))view.replaceChildren(hint(e.message),button('重试',()=>show('admin')));}
+}
+document.addEventListener('friendsmc-locked',lock);
+document.addEventListener('friendsmc-authorized',e=>{
+ member=e.detail;
+ update(false,member.area);
+});
+$('hub-retry').onclick=()=>update();
+document.addEventListener('friendsmc-skin-changed',()=>update(tab==='rank'));
+setInterval(()=>{if(member&&!document.hidden&&Date.now()-last>10500)update();},12000);
+document.addEventListener('visibilitychange',()=>{if(member&&!document.hidden&&Date.now()-last>10000)update();});
+})();

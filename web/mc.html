@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minecraft 好友联机 · FriendsMC_server</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:#263733;background:#f7f6ef;font:16px/1.7 "DM Sans","Microsoft YaHei",system-ui,sans-serif}a{color:#195a48;text-underline-offset:4px}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #be5414;outline-offset:4px}nav,main,footer{max-width:1120px;margin:auto;padding:0 28px}nav{display:flex;align-items:center;justify-content:space-between;height:70px}nav b{font: bold 20px Georgia,serif;color:#213f35}.grass{display:inline-block;width:19px;height:19px;vertical-align:-2px;margin-right:10px;background:linear-gradient(#88ad53 30%,#47784b 30% 45%,#936a47 45% 72%,#765039 72%);box-shadow:3px 3px #3c4738}nav a{font-size:14px;font-weight:bold}.hero{background:#183e3b;color:#fff6da;display:grid;grid-template-columns:1fr 1fr;align-items:center;overflow:hidden;border-bottom:7px solid #91ae70}.intro{padding:42px 0 42px clamp(22px,4vw,54px);z-index:1}.edition{font:700 14px/1.5 Consolas,monospace;letter-spacing:.1em;color:#b2d7b8}h1{font-size:clamp(36px,5vw,64px);line-height:1.09;letter-spacing:-.045em;margin:12px 0 16px}h1 span{display:block;font:900 .63em/1.3 "Arial Black",system-ui,sans-serif;letter-spacing:-.03em;color:#c5e9ab}.intro p{max-width:31em;color:#e0e9db}.btn,button{display:inline-block;background:#cef198;padding:10px 18px;border:2px solid #283e30;border-bottom-width:5px;font:inherit;font-weight:750;color:#193824;text-decoration:none;cursor:pointer}.actions{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}.actions .alt{color:#daf2c9;font-size:14px}.intro .hint{font-size:14px;margin-bottom:0}.quick #notice:empty{display:none}[hidden]{display:none!important}.btn:hover,button:hover{background:#e0ffb1}.art{width:100%;height:auto;image-rendering:pixelated;display:block}.quick{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;padding:18px clamp(18px,4vw,54px);background:#e6edda;border-bottom:1px solid #b3c5a2}.quick code{font-size:1.18em}.quick button{font-size:14px;padding:4px 14px;background:#fffdf4}.body{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(265px,1fr);gap:clamp(30px,6vw,78px);padding:22px 0 42px}h2{font-size:26px;letter-spacing:-.03em;margin:18px 0 12px}h3{font-size:18px;margin:0}p{margin:6px 0 14px}ol{list-style:none;padding:0;counter-reset:step}li{counter-increment:step;position:relative;padding:0 0 19px 54px}li:before{content:counter(step,decimal-leading-zero);position:absolute;left:0;top:0;background:#345948;color:#e1f4ca;border-bottom:4px solid #203a30;padding:3px 7px;font:700 18px/1.5 Consolas,monospace}li+li{border-top:1px solid #cdd3c1;padding-top:16px}li+li:before{top:16px}code{font-family:Consolas,monospace;overflow-wrap:anywhere}aside{align-self:start;border-top:5px solid #a9bf87;background:#eeeee3;padding:0 22px 18px}summary{font-weight:bold;padding:12px 0;cursor:pointer}details{border-top:1px solid #c7ceba}details p{font-size:15px}footer{padding-bottom:28px;color:#566456;font-size:14px}#guide{scroll-margin-top:16px}
+nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
+.hero{grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr)}
+.intro{padding:clamp(24px,3.5vw,52px) 0 clamp(24px,3.5vw,52px) clamp(22px,4vw,54px)}
+.intro .hint:empty{display:none}
+.art{justify-self:center;max-width:34rem}
+.quick{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px}
+.quick>span:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
+.quick code{white-space:nowrap}
+.quick #notice{grid-column:1/-1;font-size:14px}
+.quick button,.actions a{min-height:44px}
+.actions a{display:inline-flex;align-items:center}
+.body{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:clamp(24px,5vw,68px)}
+.body>*{min-width:0}
+@media(max-width:58rem){
+  .body{grid-template-columns:1fr;gap:14px;max-width:48rem;margin-inline:auto}
+  .intro{padding-left:24px}
+  nav{height:58px}
+}
+@media(max-width:38rem){
+  .hero{grid-template-columns:minmax(0,1fr) 42%;align-items:center;padding:20px clamp(14px,4vw,24px);row-gap:4px}
+  .intro{display:contents}
+  .edition{grid-area:1/1;align-self:end;font-size:12px}
+  h1{grid-area:2/1;align-self:start;font-size:clamp(32px,8vw,46px);margin:4px 0}
+  .art{grid-area:1/2/3/3}
+  .intro>p,.actions,#remember{grid-column:1/-1}
+  .intro>p{margin:8px 0}
+  .actions{gap:0 12px}
+  .btn{padding:8px 12px}
+  #remember{justify-self:start}
+  .quick{padding:12px clamp(12px,4vw,24px)}
+  .quick code{font-size:1rem}
+  .quick button{padding-inline:10px}
+  li{padding-left:42px}
+  aside{padding-inline:16px}
+}
+@media(max-width:26rem){
+  .actions{display:grid;grid-template-columns:1fr;width:100%}
+  .actions a{justify-content:center}
+  .quick>span:first-child{display:grid;gap:0;font-size:14px}
+}
+#first-run-warning{scroll-margin-block-start:24px;border-radius:3px;transition:background-color .18s ease,box-shadow .18s ease}
+#first-run-warning strong{white-space:nowrap}
+#first-run-warning.is-highlighted{background:#fff3bb;box-shadow:0 0 0 6px #fff3bb,0 0 0 8px #856014}
+@media(prefers-reduced-motion:reduce){#first-run-warning{transition:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.auth-status{font-weight:600;font-size:14px;line-height:1.6;color:#704219;overflow-wrap:anywhere}
+.auth-status strong{display:inline-block;font:700 20px/1.6 Consolas,monospace;background:#fff0bf;padding:0 8px;letter-spacing:.1em}
+.auth-status:empty{display:none}
+#hub-locked .auth-status{flex-basis:100%}
+#hub-locked>div:first-child{flex:1 1 300px}
+#hub #hub-login{font-size:16px;padding:10px 18px;min-height:46px;box-shadow:0 4px #142f29}
+#hub-login:disabled{cursor:wait}
+#hub #hub-load{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f4f5dd;padding:16px clamp(14px,3vw,30px);font-size:15px}
+#hub-load-text{flex:1 1 210px}
+#hub-title a{color:#fff6da;font-size:15px;letter-spacing:0;margin-left:14px;white-space:nowrap}
+#closet-help{color:#506651;font-size:15px}
+#closet-help a{white-space:nowrap}
+@media(max-width:520px){#hub #hub-login{width:100%}#hub #hub-title{font-size:21px}}
+#admin-auth-status:not(:empty){margin-top:10px}
+#hub #admin-renew{position:sticky;bottom:12px;z-index:3;background:#fff7dc;box-shadow:0 3px #c9b99d}
+.body{overflow-wrap:anywhere}
+.body [id]{scroll-margin-top:18px}
+.body summary{line-height:1.55;padding-block:14px}
+.body kbd{display:inline-block;font:700 .9em/1.5 Consolas,monospace;padding-inline:.34em;border:1px solid #8b9f88;border-bottom-width:2px;background:#fffdf5;color:#173b2e;white-space:nowrap}
+.guide-links{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}
+.guide-links a{display:inline-flex;align-items:center;min-height:36px;font-weight:650}
+#guide ol{margin-bottom:0}
+.guide-keys{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 16px;margin:0}
+.guide-keys dt,.guide-keys dd{margin:0;padding-block:7px;border-top:1px solid #d4dacc}
+.guide-keys dt{font-weight:bold}
+#help>h3{font-size:16px;padding:14px 0 8px;color:#395b43}
+#first-run-warning{margin-block:12px}
+@media(max-width:38rem){.guide-keys{column-gap:10px}.body h2{font-size:23px}.body kbd{padding-inline:.26em}.guide-links a{min-height:42px}}
+/* Handbook, scoped to the public help area. */
+#guide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.85fr);gap:14px 28px;align-items:center;background:#1b413a;color:#fff9e7;border-bottom:5px solid #94b574;padding:22px clamp(16px,3vw,32px);min-width:0}
+#guide h2{margin:2px 0 0;color:#fff9e7;font-size:clamp(24px,3vw,32px)}
+#guide .guide-stamp{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14px;color:#cde8af}
+.guide-stamp:before{content:"";width:12px;height:12px;background:#daefa4;box-shadow:inset -3px -3px #7c9e64,3px 3px #11322c}
+.guide-links{grid-column:1/-1;gap:6px 8px}
+.guide-links a{min-height:40px;justify-content:center;padding:6px 13px;color:#effbe1;text-decoration:none;background:#30574c;border:1px solid #537466;border-bottom:3px solid #102e28}
+.guide-links a:hover,.guide-links a:focus-visible{background:#cfeea5;color:#183e38}
+.guide-find[hidden]{display:none}.guide-find{display:grid;gap:5px;min-width:0}
+.guide-find label{font-size:14px;color:#d4e9ce;font-weight:700}
+.guide-find input{font:inherit;width:100%;min-width:0;border-radius:0;padding:10px 12px;color:#193f37;background:#fffdf4;border:2px solid #8ead86;outline-offset:3px}
+.guide-find input:focus{outline:3px solid #fae6a5}
+#guide-results{grid-column:1/-1;background:#fffdf5;color:#203931;padding:12px 16px;max-height:min(320px,45vh);overflow:auto;scroll-behavior:auto}
+#guide-results a{display:block;border-top:1px solid #cfdbca;padding:9px 0}
+#guide-results p{margin:0 0 6px;font-size:14px}
+.body{row-gap:26px}
+#lessons h2{border-top:2px solid #b2c8a6;padding-top:20px;margin-top:29px}
+#lessons>article:first-child h2{margin-top:0;border:0;padding-top:0}
+.body article,.body details,.body aside{scroll-margin-top:20px}
+.body details[open] summary{color:#155742}
+.body details[open]{padding-bottom:10px}
+.body .jump-flash{outline:3px solid #b4832c;outline-offset:5px;background:#fff6cd}
+.body p{margin:8px 0 13px}
+.body h3{margin-top:18px}
+.body li h3{margin:0}
+#lessons details>summary{font-size:17px}
+.body .tip{border-left:5px solid #80a362;background:#e7efda;padding:11px 14px}
+#help h3{margin-bottom:7px}
+#help summary,#lessons summary{padding-block:12px}
+.quick .actual-port{grid-column:1/-1;font-size:14px;color:#3e5747}
+.quick .actual-port a{font-weight:bold}
+@media(max-width:58rem){#guide{grid-template-columns:1fr}.body{row-gap:22px}.guide-links a{flex:1 0 27%;font-size:14px;padding:7px 4px}}
+@media(max-width:26rem){.guide-links a{flex-basis:40%}.quick .actual-port{grid-column:1/-1}.body .guide-stamp{font-size:13px}}
+
+</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=3"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
+<header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>Windows 64 位独立启动器 2.0.9.0 · 整合包 v13<br>自动安装游戏与模组，也能沿用已有存档。首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护，遇到危险提示先联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 下载独立启动器</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
+<div class="quick"><span>手动连接默认地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span class="actual-port">端口变化时，在启动器按 <b>C</b> 复制实际地址。<a href="#port-guide">端口帮助</a></span><span id="notice" role="status"></span></div>
+<section id="hub" aria-labelledby="hub-title">
+<div class="hub-top"><div><span class="hub-kicker">FRIENDSMC &nbsp; / &nbsp; 生存世界</span><h2 id="hub-title">生存手册<span id="member-join">与皮肤衣柜</span><a id="to-closet" href="#community" hidden>去衣柜 ↓</a></h2></div><div id="hub-who" role="status"></div></div>
+<div id="hub-locked"><div><b>一次授权，就能看地图、查坐标和换皮肤</b><p>用已绑定的 Windows 启动器确认。首次配对时，核对网页与工具弹窗的 6 位数字。<a href="#web-guide">授权说明</a></p></div>
+<button type="button" id="hub-login" data-mc-auth="hub" class="h-main" disabled>正在检查登录…</button><div id="hub-auth-status" class="auth-status" role="status"></div></div>
+<div id="hub-load" hidden><span id="hub-load-text" role="status"></span><button type="button" id="hub-retry" hidden>重试加载手册</button></div>
+<div id="hub-content" hidden><div id="hub-tabs" aria-label="手册栏目"></div><div id="hub-view"></div></div>
+<div id="hub-msg" role="status"></div></section>
+<dialog id="hub-photo"><form method="dialog"><button>关闭</button></form><img alt="游戏截图"></dialog>
+<section id="community" aria-label="玩家与皮肤">
+<div class="roster"><strong id="online-count">授权后查看在线玩家</strong><div id="players"></div></div>
+<div class="closet-head" hidden><div><h2>皮肤衣柜</h2><p id="closet-help"><span id="closet-user"></span> · <a href="#hub">返回生存手册 ↑</a></p></div>
+<button type="button" id="closet-retry" hidden>重试加载衣柜</button></div>
+<div id="closet-panel" hidden>
+<div id="preview-box"><canvas id="skin-preview" aria-label="可旋转的三维皮肤预览"></canvas><span id="preview-hint">选择皮肤后拖动旋转</span></div>
+<div><h3>添加皮肤</h3><small>选择 64 × 64 的 PNG 皮肤文件，最大 256 KB。每人可收藏 24 件。</small>
+<input type="file" id="skin-file" accept="image/png" aria-label="选择皮肤文件">
+<div class="closet-actions"><select id="skin-model" aria-label="手臂模型"><option value="classic">宽臂 · Steve</option><option value="slim">细臂 · Alex</option></select>
+<button id="skin-save" disabled>存入衣柜</button></div>
+<h3>内置与收藏</h3><div id="closet-grid"></div>
+<div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
+<small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
+</div></div><p id="closet-notice" role="status"></p></section>
+<script defer src="/mc?closet=script&amp;v=6"></script><script defer src="/mc?hub=js&amp;v=13"></script>
+<div class="body">
+<section id="guide" aria-labelledby="guide-title">
+<div><div class="guide-stamp" data-guide-version="2026.12.20.1">玩家指南　·　2026.12.20</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
+<div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
+<div id="guide-results" hidden></div>
+</section>
+<section id="lessons" aria-label="进服与游玩">
+<article id="start-guide">
+<h2>第一次进服</h2>
+<p class="tip"><strong>已有游戏的朋友先选目录。</strong>点击「验证并继续」后就会开始校验和安装。想沿用原来的存档、地图和按键，请先完成第 2 步。</p>
+<ol>
+<li><h3>用 Windows 电脑下载启动器</h3>
+<p>准备好服主私发的专属邀请码。建议用 Edge 点击页首「下载独立启动器」，双击 <code>MinecraftConnect.exe</code>。遇到弹窗，请看<a href="#first-run-warning">首次运行提示说明</a>。</p></li>
+<li><h3>选好游戏目录</h3>
+<p><b>新装游戏</b>　可直接用默认位置。想换盘，在「设置 → 选择独立位置」选好磁盘，启动器会创建 <code>FriendsMC-26.4</code> 子目录。</p>
+<p><b>已有 PCL2 或其他启动器的游戏</b>　关闭游戏，点「设置 → 使用已有游戏」。浏览或粘贴 <code>.minecraft</code>、<code>versions</code> 或具体版本目录，点「识别」，选择 26.4 + Fabric 0.20.1。</p>
+<p>检查绿色路径下是否有原来的 <code>mods</code>、<code>saves</code> 和 <code>options.txt</code>，再点「确认使用」。不确定就看<a href="#folder-help">目录选择示例</a>。共享目录里的模组改动会影响共用它的其他版本。</p></li>
+<li><h3>绑定昵称并进服</h3>
+<p>回到「启动」，点「绑定并进服」，填入邀请码和固定昵称，再点「验证并继续」。昵称可用 3–16 位英文字母、数字或下划线，区分大小写。右上角已显示自己昵称的玩家，直接点「一键进服」。</p></li>
+<li><h3>等游戏自动连接</h3>
+<p>启动器会复用兼容的 64 位 Java 25，检查运行文件和模组，补齐缺失项。看到「校验」是在检查本地文件，只有「正在下载」才会列出文件名和传输大小。</p>
+<p><strong>玩游戏时保持启动器运行</strong>，可以最小化。正常进服无需手填地址，也不用单独打开 PCL2。请确保拥有游戏授权并遵守 <a href="https://www.minecraft.net/eula">Minecraft EULA</a>。</p></li>
+</ol>
+</article>
+<article id="rejoin">
+<h2>退出世界后怎么再进？</h2>
+<p><b>游戏还开着</b>　进入「多人游戏」，双击 <b>FriendsMC_server</b>。如果只退了世界，不用再走安装和绑定流程。</p>
+<p><b>游戏已关闭</b>　从网页或桌面打开启动器，点「一键进服」。在「设置 → 创建桌面快捷方式」可建立一个直达图形版的入口。</p>
+<p><b>使用外部客户端</b>　点「仅开启联机」，用相同昵称启动自己的游戏。在启动器按 <kbd>C</kbd>，把实际地址粘贴进「多人游戏 → 直接连接」。这种方式需自行更新外部客户端的模组。</p>
+<h3>启动器快捷键</h3>
+<p>先点一下启动器窗口。下列按键只在启动器内使用。</p>
+<dl class="guide-keys">
+<dt><kbd>C</kbd></dt><dd>联机开启后复制本次游戏地址，包含实际端口。</dd>
+<dt><kbd>K</kbd></dt><dd>在默认浏览器打开<a href="#community">皮肤衣柜</a>。</dd>
+<dt><kbd>P</kbd></dt><dd>一键进服，检查游戏文件和模组后自动启动。</dd>
+</dl>
+</article>
+<article id="web-guide">
+<h2>网页授权、地图与换肤</h2>
+<p>在绑定过的 Windows 电脑上打开本页，使用同一份设备授权。无需先进入游戏，也不用重新填写邀请码。</p>
+<ol>
+<li><h3>在同一个入口授权</h3><p>在<a href="#hub">生存手册与皮肤衣柜</a>点「用联机工具授权」。如果按钮变成「打开联机工具」，再点一次。浏览器询问时选「打开」。</p></li>
+<li><h3>首次配对核对 6 位数字</h3><p>只在自己刚发起授权、网页与 Windows 弹窗的数字完全一致时点「是」。没看到数字或数字不同就点「否」。不要把配对码发给别人。</p></li>
+<li><h3>在本页看地图或换肤</h3><p>出现你的昵称和「已授权」后，手册和衣柜会分别加载。点「去衣柜」即可换肤，点「返回生存手册」回来看地图。已配对的浏览器可自动确认。在工具按 <kbd>K</kbd> 也能用默认浏览器直达衣柜。</p></li>
+</ol>
+<p>手册里点「世界地图」选择主世界、下界中层、下界基岩上层或末地。想找队友发布的地点，打开「坐标 → 定位」。<a href="#map-help">查看图层与定位说明</a></p>
+<h3 id="skin-guide">怎样让皮肤在游戏里生效？</h3>
+<p>直接选内置皮肤，或上传 64 × 64 的 PNG 图片（不超过 256 KB），选择宽臂或细臂，点「存入衣柜」。选中收藏并预览后，还要点「穿上这件」。</p>
+<p>等待「服务器已换肤」。在线时如果画面没有刷新，请重新进服。离线时换的皮肤会在下次进服时显示。首次签名期间请等重试结束，再根据提示处理。</p>
+</article>
+<article id="mods-guide">
+<h2>老玩家如何更新</h2>
+<p class="tip"><strong>当前版本</strong>　启动器 2.0.9.0 · 整合包 v13（含前置共 31 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
+<p><b>先更新启动器</b>　关掉游戏和启动器，联网打开平时使用的 EXE。等窗口下方完成检查，再看右下角版本号。<a href="#terminal-help">旧版弹出黑窗怎么办？</a></p>
+<p><b>再同步模组</b>　点「一键进服」即可自动检查。暂时不进服，可在「模组」页点「检查并补装」。已禁用的项目会保持禁用。手动安装过不同版本的同名模组时，请先核对提示中的文件。</p>
+<p>Modrinth 连续 12 秒没有下载进度、连接失败或校验失败时，启动器会自动尝试本服备用源。保留窗口并等待完成，两个来源都会按同一份签名清单校验。</p>
+</article>
+<h2 id="mod-tips">游戏内模组速查</h2>
+<p>点击功能查看操作。下列为默认按键，冲突时请检查游戏和模组内的键位设置。</p>
+<details><summary>一键背包整理 · Inventory Profiles Next</summary>
+<p>打开背包或箱子，点击对应区域的整理按钮。启动器会补齐 libIPN 和 Fabric Language Kotlin，并把本服旧版 Nemo 移到游戏目录的 <code>friendsmc-backups</code>，保留配置，以后不再下载 Nemo。已经禁用的文件会保持禁用。若提示有自装或重复的 Nemo，请先将它禁用再检查。</p></details>
+<details><summary>村民交易刷新 · Trade Cycling</summary>
+<p>找一位已绑定工作站、还没有与任何人交易过的村民。打开交易界面，点击「刷新交易」或按 <kbd>C</kbd>，重复到出现需要的商品。完成第一笔交易后就会锁定，补货也不会解锁。</p><p>这里的 <kbd>C</kbd> 只在村民交易界面刷新交易。复制联机地址要先切回启动器窗口。</p></details>
+<details><summary>批量合成与喷射合成 · Item Scroller</summary>
+<p>在工作台摆好配方，按住 <kbd>A</kbd>，用鼠标中键点击成品格保存配方。选中配方后，按 <kbd>左 Ctrl</kbd> + <kbd>C</kbd> 批量合成。按 <kbd>I</kbd> + <kbd>C</kbd> 打开设置，可在「快捷键」里改键。</p>
+<p><strong>喷射合成会把成品丢到地上。</strong>备好收集装置后再按住 <kbd>左 Ctrl</kbd> + <kbd>左 Alt</kbd> + <kbd>C</kbd>，松开停止。网络卡顿时先停下，核对材料和成品。</p></details>
+<details><summary>轻松建造与投影打印机四改版</summary>
+<p><strong>轻松建造 · Effortless Structure 4.1.1</strong>　按左 <kbd>Alt</kbd> 打开建造模式环形菜单。先选少量方块试放。默认按 <kbd>[</kbd> 撤销、<kbd>]</kbd> 重做。按键冲突时，在游戏的按键设置里搜索「轻松建造」重新绑定。</p><p>启动器会把本服的旧打印机 3.2.3 备份到游戏目录的 <code>friendsmc-backups</code>，再换成四改版。旧版已禁用时保留禁用状态。若自行安装过其他打印机，请先核对版本，避免同时启用两套。</p>
+<p>先在 Litematica 加载投影并定位，背包里备好材料。按 <kbd>M</kbd> + <kbd>C</kbd> 打开配置。建议先用少量方块试放，确认方向和位置后再连续搭建。</p>
+<p><strong>手动精准放置</strong>　打开「轻松放置 - 开关」，对准投影右键。EasyPlaceFixPlus 协助修正朝向，可在投影设置的 EasyPlace+ 入口调整。服务器提供 Servux 精准放置协议，协议版本可选 v3。</p>
+<p><strong>投影打印机四改版 · 1.2.0</strong>　加载并定位投影，备好材料。默认先按 <kbd>Z</kbd> 再按 <kbd>Y</kbd> 打开打印机设置，启用「打印」。靠近投影，按 <kbd>Caps Lock</kbd> 打开「工作开关」，再按一次停止。打印模式和工作开关都要打开。初次使用建议先小范围试放。</p></details>
+<details><summary>潜影盒取物与聊天头像</summary>
+<p><strong>随身打开潜影盒</strong>　在生存模式打开背包或箱子，确保鼠标光标上没有物品，右键点击潜影盒即可打开。用 <kbd>Shift</kbd> + 左键快速取放物品。光标拿着物品时，右键会尝试把它放进盒子。Ready Shulker 由服务器提供，创造模式不支持此操作。</p><p><strong>聊天头像</strong>　Chat Heads 会在玩家的聊天消息旁显示头像。可以在「模组 → Chat Heads」里调整显示。</p></details>
+<details><summary>小地图、世界地图与 MiniHUD</summary>
+<p>在游戏中按 <kbd>M</kbd> 打开 Xaero 世界地图，<kbd>Y</kbd> 调整小地图，<kbd>B</kbd> 记录路径点。若已改键或按键冲突，请在游戏的按键设置里查看实际绑定。</p><p><strong>MiniHUD</strong>　按 <kbd>H</kbd> 开关信息显示，按住 <kbd>H</kbd> 再按 <kbd>C</kbd> 打开配置，选择信息行和叠加层。结构边界由服务器的 Servux 提供，无需另装客户端前置。</p></details>
+<details><summary>配方、拼音搜索与方块信息</summary>
+<p>打开背包用 JEI 查配方，准星对准方块用 Jade 看信息，建筑投影使用 Litematica。地图定位只移动视图，不提供公共传送。</p>
+<p>中文界面下，在背包右下角的 JEI 搜索框输入 <kbd>zuanshi</kbd> 就能查钻石。IMBlocker 帮助减少输入法与游戏按键冲突。坐船时，Boat Item View 会显示手持物品。</p></details>
+<details><summary>玻璃连接纹理与远景缓存</summary>
+<p>想让玻璃连成一片？打开「选项 → 资源包」，启用 Continuity 的「默认连接纹理」。上下叠放的玻璃板还可启用「玻璃板剔除修复」。</p><p><strong>想看得更远？</strong>启用 Bobby 后，把游戏视频设置里的渲染距离调到 12～16 个区块，按帧率调整。服务器常规发送视距为 8，远处走过的地形由电脑从本地缓存显示，会占用磁盘。第一次到达的区域需要先探索，远景会保留上次看到的样子，走近后才会刷新。</p></details>
+<h2 id="survival-guide">生电生存与挂机</h2>
+<p>服务器采用困难难度。长时间挂机前请给假人备足食物，并检查背包和收集装置。</p>
+<details><summary>Carpet 假人持续攻击时怎么吃东西？</summary>
+<p>空手右键假人，把面包、牛排或金胡萝卜放进普通背包。留在潜影盒里的食物不会被取出。主副手仍可拿剑和图腾。</p><p>饥饿值降到 16/20（还剩 8 个鸡腿）或以下时，假人会暂停攻击、进食，然后继续原来的动作。普通食物吃完会吃腐肉，饥饿效果仍会生效。食物耗尽后仍有饿死风险。</p></details>
+<details><summary>墓碑如何取物，哪些有保护？</summary>
+<p>普通 Carpet 假人的墓碑可直接右键查看，潜行右键快速拾取。背包满时记得检查剩余物品。</p><p>真人、玩家分身和使用白名单身份的假人仍有 15 分钟保护，按游戏内时间计算。早期墓碑可能仍有保护。</p></details>
+<details><summary>挂机时视距缩短了怎么办？</summary>
+<p>连续 5 分钟没有移动、转头或交互时，服务器会把发送视距降至最多 4 个区块，恢复操作后自动还原。模拟距离保持 10，Carpet 假人不参加挂机调整。</p></details>
+<details><summary>台阶拆除与树叶消失</summary>
+<p>本服已开启 KleeSlabs，挖双层台阶时对准想拆的那一半即可。Fast Leaf Decay 会加快玩家附近失去树干支撑的自然树叶消失。两项均由服务器提供，无需另外下载。</p></details>
+</section>
+<aside id="help">
+<h2>常见问题</h2>
+<section id="first-run-warning"><h3>Windows 首次运行提示</h3>
+<p>如果 SmartScreen 显示「Windows 已保护你的电脑」，点<strong>更多信息</strong>查看文件和发布者。联机工具的更新清单带有签名，EXE 本身没有 Windows 发布者签名。</p>
+<p>遇到危险下载、病毒报告、来源不明或无法核实的文件，请停止运行并联系服主。保留浏览器和 Windows 安全防护。</p></section>
+<h3>安装与更新</h3>
+<details id="terminal-help" data-search="黑窗 powershell"><summary>旧版 EXE 启动时弹黑窗怎么办？</summary>
+<p>先退出游戏和启动器，再联网双击你平时用的旧 EXE。第一次升级时仍会出现旧终端，请等图形窗口显示「原启动文件已更新」。从 2.0.8.0 起，能核验的本服旧版会在退出后原地更新。文件名和位置保持不变，下次双击它就能直接打开图形版。</p>
+<p>从 2.0.9.0 起，每个启动文件只保留上一版的 <code>.bak</code> 备份。新版和备份校验通过后，启动器会自动清理更早的备份和过期更新缓存。正在使用的文件会留到下次再处理，个人文件、模组备份和存档不会被清理。</p>
+<p>每次只更新你打开的那一份。文件只读、目录不可写或旧版无法核验时，可从本页<a href="/mc/download" download="MinecraftConnect.exe">下载新版</a>，或在「设置 → 创建桌面快捷方式」后使用新快捷方式。设备绑定和已有游戏无需重设。</p></details>
+<details><summary>下载的 EXE 可以移动或删除吗？</summary>
+<p>首次验证完成后，确认网页能启动工具。关掉联机窗口后，可以移动、改名或删除下载目录里的 EXE。启动器已为当前 Windows 用户保存启动副本和设备凭证，请保留本地应用数据。</p></details>
+<details><summary>点网页启动没反应，或又提示下载？</summary>
+<p>先检查任务栏。启动器已经运行时，切回原窗口。换浏览器后可点「已装过？直接启动」，成功后点「工具已打开，记住这台电脑」。</p>
+<p>仍然没反应，使用同一个 Windows 用户<a href="/mc/download" download="MinecraftConnect.exe">下载并运行新版</a>。点击「设置 → 启用网页唤起」，刷新本页重试。</p></details>
+<details><summary>工具有新版，每次都要重新下载吗？</summary>
+<p>新版在启动时检查更新，校验通过后在当前窗口切换。超时或校验失败时沿用本地版本。游戏中不会强制重启。</p>
+<p>升级前先退出游戏和旧工具，再重新打开。支持自动更新的旧版会切换到图形界面。仍显示旧版时，可从本页手动下载，原设备绑定会保留。</p></details>
+<details id="folder-help"><summary>已有存档该选哪个目录？可以换磁盘吗？</summary>
+<p>在「设置 → 使用已有游戏」选择旧版本目录。如果旧存档在 <code>.minecraft/versions/版本名/saves</code>，选「版本独立目录」。如果在 <code>.minecraft/saves</code>，选「共享游戏目录」。选错时重新选择即可，切换不会移动世界文件。</p>
+<p>更换独立安装位置请点「选择独立位置」。想自己启动外部客户端，可点「仅开启联机」，用相同昵称和本次地址进入游戏。也可<a href="/mc/download?mode=pack" download="FriendsMC-26.4-Xaero.mrpack">下载 26.4 整合包</a>手动导入。</p></details>
+<details><summary>每次进服都有进度条，是在重复下载吗？</summary>
+<p>每次启动都会检查本地游戏文件和模组。「校验」表示正在核对文件，「正在下载」会列出文件名、已下载大小和总大小。游戏窗口打开后，Minecraft 还会自行加载资源和模组。</p><p>启动器会检测已有 64 位 Java 25，包括 PCL 记录的位置、JAVA_HOME 和 PATH。找不到兼容版本才会检查缓存包或下载运行环境。缺文件时可点「设置 → 校验并补齐文件」。</p></details>
+<details><summary>提示缺 Fabric 或 xaerominimap？</summary>
+<p>核对 Java 版 26.4、Fabric Loader 0.20.1、Fabric API 0.169.3+26.4 和 Xaero 小地图 26.6.3。确认进入的是正确实例，已启用对应模组，并禁用旧 Immersive Minimaps。再按<a href="#mods-guide">更新模组</a>复查。</p></details>
+<details><summary>JEI 提示只显示客户端默认配方？</summary>
+<p>服务端和客户端清单都包含 JEI 32.3.0.7 与 Mezz Config 0.7.3，均为本版测试构建。查看当前实例中两项是否启用，退出游戏后点「模组 → 检查并补装」。仍有警告请保留提示并告诉服主。</p></details>
+<h3>联机与换机</h3>
+<details id="move-guide" data-search="迁移 换机"><summary>换电脑后怎么登录？旧电脑还能用吗？</summary>
+<p>普通好友在新电脑输入原专属邀请码和原昵称即可换绑。服主及其他 OP 需要一次性换机码，有效期 24 小时。普通好友也可以向服主申请换机码。</p><p>在新电脑先选好游戏目录，再用原昵称和代码绑定。成功后旧设备凭证失效。设备验证失败时，重开启动器，在联机前点右上角昵称重新绑定。请勿公开邀请码、换机码或配对数字。</p></details>
+<details id="network-guide" data-search="网页崩了 530 断线"><summary>网站报 1033，游戏也停了吗？</summary>
+<p>1033 表示 Cloudflare 没有可用的隧道连接。网页、下载和授权会受影响，游戏服仍可独立运行。已经在游戏中的玩家请先保持游戏和启动器开启。</p><p>等一两分钟再刷新。服务器会自动检查公网和本地服务，在满足恢复条件时重连隧道。如果仍打不开，请把出现时间和错误码告诉服主。</p></details>
+<details open id="port-guide"><summary>端口被占用，应该填哪个地址？</summary>
+<p>网页复制的是默认地址。默认端口被占用时，启动器会自动换端口。请在启动器点「复制地址」或按 <kbd>C</kbd>，把本次地址粘贴到「多人游戏 → 直接连接」。要长期保存，可点「添加服务器」，或编辑已有条目。</p></details>
+<details><summary>多人游戏列表里没有服务器？</summary>
+<p>独立版启动游戏时会写入本次地址。如果此前用其他名字保存过同一地址，列表会保留原名。也可在启动器按 <kbd>C</kbd> 复制实际地址，手动添加。</p></details>
+<details><summary>已经验证，仍然进不去？</summary>
+<p>使用「仅开启联机」时请核对原客户端的昵称大小写和本次地址。保留启动器窗口。独立版启动异常时，请点「设置 → 校验并补齐文件」，仍有问题可点「打开日志目录」核对 <code>latest.log</code>。</p></details>
+<details><summary>转视角掉帧，怎么安装渲染优化？</summary>
+<p>清单已包含 Sodium 0.9.4。退出游戏后点「模组 → 检查并补装」。若遇渲染冲突，请核对自己的额外模组和游戏日志。</p>
+<p>已有相同版本会跳过，已禁用的会保留禁用状态。安装 Sodium 后，Tweakeroo 的去雾和自由视角显示效果可能有变化。</p></details>
+<details><summary>怎样查看线路，掉线后会自动切换吗？</summary>
+<p>联机后看启动器下方的「主线」「热备」「第三线」。启动器按延迟、抖动和可用流量选线。本地直连需 Windows OpenSSH 客户端。校外可走可用的穿透线路或 Cloudflare，无需自己注册节点。</p><p>卡顿时先保留窗口，等备线接手。若已回到游戏菜单，打开「多人游戏」重新连接。如果多人同时卡顿，查看「生存手册 → 服况」里的 TPS 和每刻耗时。</p></details>
+<details><summary>遇到卡顿，怎样让服主查原因？</summary>
+<p>把游戏昵称、时间和现象告诉服主，例如“中国标准时间 22:14 左右，挖掉的方块又出现了”。如果是转视角掉帧，也请记下当时的 FPS。</p><p>设备验证后，启动器自动上报各线路延迟、失联、切换原因和传输量。服主可按玩家和时间排查。按昵称关联的明细保留 7 天，诊断记录不包含聊天、坐标或游戏内容。</p></details>
+<h3>手册与授权</h3>
+<details open><summary>按 K 会打开新页，怎样留在手册？</summary>
+<p><kbd>K</kbd> 是默认浏览器的衣柜快捷入口。要留在原标签页，在<a href="#hub">生存手册与皮肤衣柜</a>点一次「用联机工具授权」即可。</p></details>
+<details><summary>衣柜已打开，生存手册还没显示？</summary>
+<p>看到昵称和「已授权」就表示配对成功。手册数据加载失败时，网页会自动重试，也可以点「重试加载手册」。衣柜可以继续使用，无需再核对配对码。</p></details>
+<details><summary>授权没反应，或显示已过期？</summary>
+<p>请求在 90 秒内有效。没看到弹窗可先点「取消等待」，在已绑定的电脑打开独立启动器，点击「设置 → 启用网页唤起」，再刷新网页授权。</p>
+<p>登录有效期 12 小时，配对最长保留 30 天。清除浏览器数据、换电脑或网页服务重启后，需要重新配对。</p></details>
+<details id="map-help"><summary>怎样看末地和下界两层地图？</summary>
+<p>授权后打开「生存手册 → 世界地图」，点地图上方的「主世界」「下界中层」「下界基岩上层」或「末地」。拖动平移，用滚轮或加减按钮缩放。地图只显示已保存的区块，深色网格表示尚未测绘。</p>
+<p>本页会暂存最近看过的地形，空闲时预加载其他图层的中心区域。切换时只补载缺失或有变化的地图。刷新页面或退出授权会清空暂存。</p>
+<p>下界两层共用视角，切换时可对照同一组 X、Z。中层从 Y=96 向下显示第一处上方有两格空气的地面或熔岩面。基岩上层显示 Y≥128 的建筑和道路。末地从主岛开始，缩小可查看已探索的外岛。</p>
+<p>在「坐标」点「定位」可直接查看标记。下界坐标按高度分层，Y≥128 在基岩上层，其余在中层。定位不会传送角色。</p></details>
+<details><summary>队友能看到我的位置和截图吗？</summary>
+<p>主世界位置默认隐藏。到「世界地图」点「向队友共享我的位置」才会显示，随时可以停止共享。「坐标」支持主世界、下界和末地，手动发布后队友可见。</p>
+<p>相册和在线名单仅对白名单成员授权的浏览器开放。名单只显示已绑定且仍在白名单里的在线玩家和头像，假人不计入人数。上传前请检查聊天、坐标和其他私人信息。</p></details>
+<h3>服主操作</h3>
+<details><summary>为何看不到服主管理？如何续期？</summary>
+<p>仅服主账号显示「服主管理」，其他 OP 和普通成员都没有此入口。管理授权有效期 15 分钟。过期后在原栏目点「重新授权」，完成后再确认刚才的操作。</p></details>
+<details><summary>服主怎么手动备份？</summary>
+<p>在「生存手册 → 服主管理」顶部的「整服备份」点「手动备份」。允许玩家在线，存档时会短暂占用服务器。排队和校验期间无需重复点击，看到最近备份时间更新且校验通过即可。</p></details>
+</aside></div></main><footer>FriendsMC_server · Minecraft 好友服务器</footer>
+<script>
+const warningSection=document.getElementById('first-run-warning');
+let warningTimer;
+function highlightWarning(){
+ clearTimeout(warningTimer);
+ warningSection.classList.add('is-highlighted');
+ warningTimer=setTimeout(()=>warningSection.classList.remove('is-highlighted'),3000);
+}
+// Search public help only. Never read the authenticated handbook or send a query.
+(()=>{
+ const guide=document.getElementById('guide');
+ const field=guide.querySelector('input');
+ const results=document.getElementById('guide-results');
+ const topics=[...document.querySelectorAll('#lessons > article,#lessons > details,#help details,#first-run-warning')];
+ const index=topics.map((node,i)=>{
+   if(!node.id) node.id='answer-'+(i+1);
+   const title=node.querySelector('h2,h3,summary').textContent;
+   return {node,title,text:(node.textContent+' '+(node.dataset.search||'')).toLowerCase()};
+ });
+ const count=document.createElement('p');
+ count.setAttribute('role','status');
+ results.append(count);
+ function search(){
+   const q=field.value.toLowerCase().trim();
+   const terms=q.split(/\s+/);
+   const found=q ? index.filter(t=>terms.every(term=>t.text.includes(term))) : [];
+   results.replaceChildren(count);
+   results.hidden=!q;
+   count.textContent=found.length?'找到 '+found.length+' 条教程':'没找到相关教程，试试「地址」「安装」或「地图」。';
+   for(const t of found){
+     const a=document.createElement('a');
+     a.href='#'+t.node.id;
+     a.textContent=t.title;
+     results.append(a);
+   }
+   results.scrollTop=0;
+ }
+ let flash,timer;
+ function jump(target,focus){
+   if(target.tagName==='DETAILS') target.open=true;
+   if(flash)flash.classList.remove('jump-flash');
+   clearTimeout(timer);
+   if(target===warningSection)highlightWarning();
+   else if(target.matches('article,details')){
+     flash=target;
+     target.classList.add('jump-flash');
+     timer=setTimeout(()=>target.classList.remove('jump-flash'),2600);
+   }
+   if(focus){
+     const heading=target.querySelector('summary,h2,h3')||target;
+     heading.setAttribute('tabindex','-1');
+     heading.focus({preventScroll:true});
+   }
+   target.scrollIntoView({block:'start'});
+ }
+ document.addEventListener('click',e=>{
+   const a=e.target.closest('a[href^="#"]');
+   if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   const target=document.getElementById(a.hash.slice(1));
+   if(!target||!target.closest('.body'))return;
+   e.preventDefault();
+   if(a.hash!==location.hash)history.pushState(null,'',a.hash);
+   jump(target,true);
+ });
+ function restore(){
+   const target=document.getElementById(location.hash.slice(1));
+   if(target&&target.closest('.body'))jump(target,false);
+ }
+ window.addEventListener('hashchange',restore);
+ field.addEventListener('input',search);
+ field.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&!e.isComposing){e.preventDefault();results.querySelector('a')?.click();}
+   if(e.key==='Escape'){field.value='';search();}
+ });
+ field.parentElement.hidden=false;
+ if(field.value)search();
+ restore();
+})();
+const launch=document.getElementById('launch'),alt=document.getElementById('alternate'),statusLine=document.getElementById('launch-status');
+const protocol='friendsmc-mc://launch/',download='/mc/download',key='friendsmc.launcher.ready.v1';
+let ready=false;
+try{ready=localStorage.getItem(key)==='1';}catch{}
+if(location.hash==='#friendsmc-launcher-ready'){
+ ready=true;try{localStorage.setItem(key,'1');}catch{}
+ history.replaceState(null,'',location.pathname+location.search);
+ statusLine.textContent='联机工具已就绪。保持工具窗口开启，现在可以回到游戏。';
+}
+if(ready){
+ launch.href=protocol;launch.removeAttribute('download');launch.textContent='▶ 打开独立启动器';
+ alt.href=download;alt.download='MinecraftConnect.exe';alt.textContent='重新下载 Windows 版';
+}
+alt.hidden=false;
+const remember=document.getElementById('remember');
+remember.onclick=()=>{try{localStorage.setItem(key,'1');location.reload();}catch{statusLine.textContent='此浏览器无法保存设置。下次仍可点“已装过？直接启动”。';}};
+
+for(const link of [launch,alt])link.addEventListener('click',()=>{
+ remember.hidden=ready;
+ statusLine.textContent=link.getAttribute('href')===protocol?'请在浏览器提示中选择“打开”。如果没有响应，请下载并运行一次最新版。':'下载后请双击 MinecraftConnect.exe，按窗口提示完成验证。';
+});
+const copy=document.getElementById('copy');
+copy.hidden=false;
+copy.onclick=async()=>{const address=document.getElementById('address');let msg;try{await navigator.clipboard.writeText(address.textContent);msg='已复制默认地址。若端口变动，请在启动器按 C。';}catch{const range=document.createRange();range.selectNodeContents(address);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);msg='已选中地址，请手动复制';}document.getElementById('notice').textContent=msg;};
+// Pixel diorama. Draw voxels from the back of the island toward the viewer.
+const g=document.getElementById('world').getContext('2d');
+let seed=41;
+function rand(){seed=seed*16807%2147483647;return seed/2147483647;}
+function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h);}
+function face(points,color){g.fillStyle=color;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();}
+for(let i=0;i<62;i++){const x=Math.floor(rand()*316),y=Math.floor(rand()*147);rect(x,y,1,1,'#799c8b');}
+rect(252,17,15,15,'#fff1ae');rect(258,15,11,12,'#183e3b');
+const colors={grass:['#99be65','#72864c','#526d46'],soil:['#a2855b','#95714e','#77593f'],stone:['#929b8b','#717d72','#586863'],ore:['#a9bcb4','#619b9c','#488380'],wood:['#a67e57','#846248','#624d3f'],plank:['#e2bb83','#c59461','#a07755'],roof:['#9baaa0','#627e79','#51645f'],window:['#ffe8a5','#ffd276','#eab77a'],pink:['#ffcabd','#e9a2ae','#c18094'],rose:['#ffd9cf','#f7b5b9','#dd94a3'],water:['#7ccbc2','#63b4b3','#4a979d'],flower:['#fff0bf','#e4c98a','#c69c78']};
+const vox=new Map();
+function place(x,y,z,kind){vox.set([x,y,z].join(','),{x,y,z,kind});}
+for(let x=0;x<16;x++)for(let y=0;y<13;y++){
+ const edge=Math.min(x,15-x,y,12-y), corner=Math.abs(x-7.5)+Math.abs(y-6);
+ if(corner>12||corner>10&&rand()<.23)continue;
+ const stream=x===11||x===12;
+ const depth=Math.floor(2+Math.min(edge,2)+rand()*2);
+ for(let z=-depth;z<=0;z++)place(x,y,z,z===0?(stream?'water':'grass'):z===-1?'soil':rand()<.055?'ore':'stone');
+ if(stream&&y===12)for(let z=-5;z<0;z++)place(x,y,z,'water');
+}
+for(let x=3;x<8;x++)for(let y=3;y<7;y++)for(let z=1;z<4;z++)
+ place(x,y,z,(z===2&&(x===7&&y===4||y===6&&x===4))?'window':x===3||x===7||x===5&&y===6?'wood':'plank');
+for(let y=2;y<8;y++)for(let x=2;x<=8;x++)place(x,y,4+Math.min(x-2,8-x),'roof');
+function tree(x,y,h){for(let z=1;z<=h;z++)place(x,y,z,'wood');
+ for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++){
+ if(Math.abs(dx)+Math.abs(dy)>3)continue;
+ const height=h+(Math.abs(dx)+Math.abs(dy)<2?2:1);
+ for(let z=h;z<=height;z++)place(x+dx,y+dy,z,rand()<.5?'pink':'rose');
+ }}
+tree(10,2,6);tree(2,9,4);tree(14,7,4);
+for(const {x,y,z,kind} of [...vox.values()].sort((a,b)=>a.x+a.y-b.x-b.y||a.z-b.z)){
+ const px=150+(x-y)*8,py=78+(x+y)*4-z*7,c=colors[kind];
+ face([[px-8,py],[px,py+4],[px,py+11],[px-8,py+7]],c[1]);
+ face([[px,py+4],[px+8,py],[px+8,py+7],[px,py+11]],c[2]);
+ face([[px,py-4],[px+8,py],[px,py+4],[px-8,py]],c[0]);
+ if(kind==='grass'&&rand()<.35){rect(px-2,py-1,2,1,'#afcc75');if(rand()<.2)rect(px-1,py-3,2,2,'#ffdae3');}
+ if((kind==='pink'||kind==='rose')&&rand()<.6)rect(px-2,py-1,3,1,'#ffe4d9');
+ if(kind==='plank')rect(px-6,py+5,3,1,'#ae8059');
+ if(kind==='water')rect(px-2,py,4,1,'#a6ded0');
+}
+</script>
+</body></html>

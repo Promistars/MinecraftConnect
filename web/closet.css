@@ -1,0 +1,30 @@
+#community{margin:22px 0 8px;scroll-margin-top:16px;border:2px solid #294e40;background:#fffdf5;box-shadow:0 4px #a8bb94}
+.roster,.closet-head,.closet-actions,.player{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.roster,.closet-head{padding:18px clamp(16px,3vw,34px)}
+.roster{background:#e6edda;border-bottom:1px solid #bac9a9}
+#players{display:flex;gap:12px;flex-wrap:wrap}
+.player{gap:8px;font:700 15px Consolas,monospace}
+.player img,.skin-face{image-rendering:pixelated;width:36px;height:36px;box-shadow:2px 2px #354b3d}
+#community h2{font-size:22px;margin:0}
+.closet-head{justify-content:space-between}
+#community p{margin:4px 0}
+#community small{display:block;color:#506651;line-height:1.6}
+#closet-panel{padding:0 clamp(16px,3vw,34px) 24px;display:grid;grid-template-columns:minmax(210px,32%) minmax(0,1fr);gap:24px}
+#preview-box{background:linear-gradient(#214944,#39604e);color:#f0f6df;display:grid;justify-items:center;align-content:center;min-height:280px;padding:10px;box-shadow:inset 0 -6px #163a33}
+#preview-box canvas{width:100%;height:280px;max-width:270px;touch-action:none}
+#preview-hint{font-size:14px}
+#community button,#community .btn{font-size:15px;padding:8px 15px;min-height:42px}
+#community button:disabled{opacity:.5;cursor:default}
+#community .plain{background:#fffef6}
+#closet-grid{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+#closet-grid button{display:flex;align-items:center;gap:10px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+#closet-grid button[aria-pressed=true]{outline:3px solid #bd661b;outline-offset:1px}
+#skin-file{width:100%;font:inherit;margin:6px 0}
+#skin-file::file-selector-button{padding:8px 12px;background:#e7eedb;border:1px solid #46634a;font:inherit;cursor:pointer}
+#community select{background:white;border:1px solid #587059;font:inherit;padding:7px}
+#closet-notice{font-weight:700;color:#824619;padding:0 clamp(16px,3vw,34px) 12px;overflow-wrap:anywhere}
+#closet-notice:empty{display:none}
+#community h3{margin:10px 0 4px}
+#community .closet-actions{margin:12px 0}
+#community .closet-head>div{min-width:0}
+@media(max-width:680px){#closet-panel{grid-template-columns:1fr;gap:8px}#preview-box{min-height:200px}#preview-box canvas{height:210px}nav b{font-size:15px}nav a{font-size:12px}.grass{margin-right:6px;width:14px;height:14px}nav{gap:6px;flex-wrap:wrap}}
