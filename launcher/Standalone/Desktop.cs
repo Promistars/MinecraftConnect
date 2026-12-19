@@ -11,6 +11,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Threading;
 using System.Windows.Markup;
@@ -161,6 +162,44 @@ partial class MinecraftConnect {
             }
         }catch(ObjectDisposedException){}catch(SocketException){}catch(InvalidOperationException){}
     }
+    // IShellLinkW, in Windows SDK vtable order. No command interpreter or script host.
+    [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IShellLinkW {
+        void GetPath(IntPtr path,int size,IntPtr data,uint flags);
+        void GetIDList(out IntPtr list);
+        void SetIDList(IntPtr list);
+        void GetDescription(IntPtr text,int size);
+        void SetDescription([MarshalAs(UnmanagedType.LPWStr)]string text);
+        void GetWorkingDirectory(IntPtr text,int size);
+        void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)]string path);
+        void GetArguments(IntPtr text,int size);
+        void SetArguments([MarshalAs(UnmanagedType.LPWStr)]string args);
+        void GetHotkey(out ushort key);
+        void SetHotkey(ushort key);
+        void GetShowCmd(out int cmd);
+        void SetShowCmd(int cmd);
+        void GetIconLocation(IntPtr path,int size,out int index);
+        void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)]string path,int index);
+        void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)]string path,uint reserved);
+        void Resolve(IntPtr hwnd,uint flags);
+        void SetPath([MarshalAs(UnmanagedType.LPWStr)]string path);
+    }
+    static void SaveShortcut(string folder,string launcher){
+        string path=Path.Combine(folder,"FriendsMC 启动器.lnk");
+        if(File.Exists(path))throw new IOException("已存在同名快捷方式。请先检查或改名，原文件已保留。");
+        string tmp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".lnk");
+        var link=(IShellLinkW)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("00021401-0000-0000-C000-000000000046")));
+        try{
+            link.SetPath(launcher);
+            link.SetWorkingDirectory(Path.GetDirectoryName(launcher));
+            link.SetDescription("FriendsMC 独立启动器");
+            ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(tmp,true);
+            File.Move(tmp,path);
+        }finally{
+            Marshal.FinalReleaseComObject(link);
+            if(File.Exists(tmp))File.Delete(tmp);
+        }
+    }
     sealed partial class Desktop {
         internal Window win;
         readonly string settings=Path.Combine(Path.GetDirectoryName(Profile),"standalone","settings.txt");
@@ -182,6 +221,40 @@ partial class MinecraftConnect {
         }
         void State(string title,string text){
             Label("Status").Text=title;Label("Status").ToolTip=title;Label("Detail").Text=text;Label("Detail").ToolTip=text;
+        }
+        public void BeginStartup(bool web,OriginalLauncher original){
+            var panel=(UIElement)win.Content;
+            panel.IsEnabled=false;
+            var bar=Get<ProgressBar>("Progress");
+            bar.IsIndeterminate=true;
+            Visible("Progress",true);
+            string ready=Label("Status").Text, detail=Label("Detail").Text;
+            State("启动器更新","正在核对本机版本和签名…");
+            EventHandler rendered=null;
+            rendered=async (sender,args)=>{
+                win.ContentRendered-=rendered;
+                try{
+                    string notice=await Task.Run(()=>CheckRelease(!IsUpdateCopy(),text=>{
+                        win.Dispatcher.InvokeAsync(()=>{if(!exit && !panel.IsEnabled)State("启动器更新",text);});
+                    }));
+                    if(exit)return;
+                    if(StartCached(web?"--web-start "+WebLaunchUri:"")){win.Close();return;}
+                    if(original!=null){
+                        State("正在更新原启动文件","正在校验新版，并为原文件保留备份…");
+                        notice=await Task.Run(()=>original.Complete());
+                        if(exit)return;
+                    }
+                    // Repair old console registrations as soon as the GUI starts,
+                    // even when the user has not bound a device or joined a game.
+                    EnableWebLaunch();
+                    State(ready,notice??detail);
+                }catch(Exception){
+                    if(!exit)State(ready,"网页唤起登记失败。可在设置中重新启用。");
+                }finally{
+                    if(!exit){bar.IsIndeterminate=false;Visible("Progress",false);panel.IsEnabled=true;}
+                }
+            };
+            win.ContentRendered+=rendered;
         }
         void Progress(string text,int at,int count){
             string detail=count>1?at+" / "+count+" 个文件":"正在检查本地文件";
@@ -371,6 +444,10 @@ partial class MinecraftConnect {
             On("Copy",()=>{Clipboard.SetText(address);State("已复制游戏地址",address);});
             On("Closet",async()=>{try{await Task.Run(()=>OpenBrowser(true));}catch(Exception e){Error(e);}});
             On("WebLink",()=>{EnableWebLaunch();State("网页唤起已启用","在 /mc 点击启动或授权即可。");});
+            On("Shortcut",()=>{
+                SaveShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),EnableWebLaunch());
+                State("桌面快捷方式已创建","以后双击「FriendsMC 启动器」即可直接打开图形界面。");
+            });
             On("Account",()=>Prompt("connect"));On("CancelBind",()=>Visible("Binding",false));
             On("DoBind",()=>{
                 var pwd=Get<PasswordBox>("Code");var code=pwd.Password.Trim();pwd.Clear();
@@ -378,6 +455,7 @@ partial class MinecraftConnect {
                 Visible("Binding",false);Start(afterBind,who,code);
             });
             win.PreviewKeyDown+=(s,e)=>{
+                if(!((UIElement)win.Content).IsEnabled)return;
                 if(Get<Grid>("Binding").IsVisible || Get<Grid>("Picker").IsVisible || System.Windows.Input.Keyboard.Modifiers!=System.Windows.Input.ModifierKeys.None)return;
                 var key=e.Key;
                 if(key==System.Windows.Input.Key.C && address!=null){Clipboard.SetText(address);State("已复制游戏地址",address);e.Handled=true;}
@@ -401,10 +479,13 @@ partial class MinecraftConnect {
             bool web=args.Length==2&&args[0]=="--web-start";
             if(web&&args[1]==ClosetUri){OpenBrowser(true);return;}
             if(web&&args[1]!=WebLaunchUri&&args[1]!=PreviousWebLaunchUri){AuthorizeTab(args[1]);return;}
-            if(StartUpdated(web))return;
+            OriginalLauncher original;
+            bool handedOff=OriginalLauncher.Capture(web,out original);
+            using(original)
             using(var mutex=new Mutex(false,InstanceName())){
+                if(handedOff)return;
                 bool own;
-                try{own=mutex.WaitOne(0);}catch(AbandonedMutexException){own=true;}
+                try{own=mutex.WaitOne(IsUpdateCopy()?5000:0);}catch(AbandonedMutexException){own=true;}
                 if(!own){MessageBox.Show("联机启动器已经运行。请从任务栏打开原窗口。","FriendsMC");return;}
                 try{
                     using(var m=MemoryMappedFile.CreateOrOpen(InstanceName()+".port",sizeof(int)))
@@ -412,6 +493,7 @@ partial class MinecraftConnect {
                         port.Write(0,0);
                         var app=new Application();
                         var desktop=new Desktop(port);
+                        desktop.BeginStartup(web,original);
                         app.Run(desktop.win);port.Write(0,0);
                     }
                 }finally{mutex.ReleaseMutex();}

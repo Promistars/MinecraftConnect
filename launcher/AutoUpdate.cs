@@ -105,8 +105,9 @@ partial class MinecraftConnect
         return null;
     }
 
-    static void CheckRelease(bool refresh)
+    static string CheckRelease(bool refresh, Action<string> report = null)
     {
+        if (report == null) report = Console.WriteLine;
         try
         {
             using (var mutex = new Mutex(false, InstanceName() + ".update"))
@@ -117,10 +118,9 @@ partial class MinecraftConnect
                 {
                     if (!mutex.WaitOne(0))
                     {
-                        Console.WriteLine("正在等待另一个窗口完成更新…");
+                        report("正在等待另一个窗口完成更新…");
                         if (!mutex.WaitOne(40000)) {
-                            Console.WriteLine("等待更新超时，继续使用已验证的本地版本。");
-                            return;
+                            return "等待更新超时，继续使用已验证的本地版本。";
                         }
                         refresh = false;
                     }
@@ -128,40 +128,44 @@ partial class MinecraftConnect
                 catch (AbandonedMutexException) { }
                 try
                 {
-                    if (!refresh) return;
-                    Console.WriteLine("正在检查联机工具更新…");
+                    if (!refresh) return null;
+                    report("正在检查启动器更新…");
                     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                     var raw = FetchUpdate("?mode=release", 4096);
                     var release = Release.Verify(Encoding.ASCII.GetString(raw));
-                    if (release.Number <= Build) return;
+                    if (release.Number <= Build) return null;
                     var current = CachedRelease();
-                    if (current != null && current.Number >= release.Number) return;
-                    Console.WriteLine("发现新版 " + release.Number + "，正在下载并校验…");
+                    if (current != null && current.Number >= release.Number) return null;
+                    report("发现新版 " + release.Number + "，正在下载并校验…");
                     var bytes = FetchUpdate("?version=" + release.Number, 8388608);
                     if (!release.Matches(bytes)) throw new CryptographicException();
                     Directory.CreateDirectory(Updates);
                     CommitUpdate(release.FileName, bytes);
                     CommitUpdate(Manifest, raw);
-                    Console.WriteLine("更新校验通过。");
+                    report("更新校验通过。");
+                    return null;
                 }
                 finally { mutex.ReleaseMutex(); }
             }
         }
-        catch (CryptographicException) { Console.WriteLine("更新校验失败，已拒绝该更新。"); }
-        catch (Exception) { Console.WriteLine("暂时无法检查更新，继续使用本地版本。"); }
+        catch (CryptographicException) { return "更新校验失败，已拒绝该更新。"; }
+        catch (Exception) { return "暂时无法检查更新，继续使用本地版本。"; }
     }
 
+#if !STANDALONE
     static bool StartUpdated(bool fromWebsite)
     {
         Mutex running;
         if (Mutex.TryOpenExisting(InstanceName(), out running)) { running.Dispose(); return false; }
         // Finish selecting the release before claiming credentials, opening PCL or
         // binding the game port. Cached children never start another network check.
-        CheckRelease(!IsUpdateCopy());
+        var notice = CheckRelease(!IsUpdateCopy());
+        if (notice != null) Console.WriteLine(notice);
         if (StartCached(fromWebsite ? "--web-start " + WebLaunchUri : "")) return true;
         Console.WriteLine("联机工具版本 " + Build + " · 支持自动更新");
         return false;
     }
+#endif
 
     static bool StartCached(string command)
     {
@@ -169,18 +173,24 @@ partial class MinecraftConnect
         if (cached == null) return false;
         try
         {
-            // The web protocol keeps pointing to the stable launcher.
+#if !STANDALONE
             try { EnableWebLaunch(); }
             catch (Exception) { Console.WriteLine("暂时无法登记网页启动，仍将打开新版。"); }
+#endif
             Console.WriteLine("正在切换到联机工具 " + cached.Number + "，无需重新打开窗口。");
             var start = new ProcessStartInfo(cached.FileName, command)
                 { UseShellExecute = false, WorkingDirectory = Updates };
+#if STANDALONE
+            start.CreateNoWindow = true;
+            return OriginalLauncher.Start(start);
+#else
             using (var child = Process.Start(start))
             {
                 child.WaitForExit();
                 Environment.ExitCode = child.ExitCode;
                 return true;
             }
+#endif
         }
         catch (Exception) { Console.WriteLine("无法打开新版，继续使用原版。"); return false; }
     }

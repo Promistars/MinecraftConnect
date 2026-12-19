@@ -389,7 +389,7 @@ partial class MinecraftConnect
         finally { if (File.Exists(staged)) File.Delete(staged); }
     }
 
-    static void EnableWebLaunch()
+    static string EnableWebLaunch()
     {
         string current = typeof(MinecraftConnect).Assembly.Location;
         string folder = Path.GetDirectoryName(Profile);
@@ -415,9 +415,13 @@ partial class MinecraftConnect
             scheme.SetValue("", "URL:FriendsMC 联机工具");
             scheme.SetValue("URL Protocol", "");
             using (var command = scheme.CreateSubKey(@"shell\open\command"))
-                command.SetValue("", "\"" + installed + "\" --web-start \"%1\"");
+            {
+                string target = "\"" + installed + "\" --web-start \"%1\"";
+                if (!String.Equals(command.GetValue("") as string, target, StringComparison.Ordinal))
+                    command.SetValue("", target);
+            }
         }
-
+        return installed;
     }
 
     static void RegisterWebLaunch()

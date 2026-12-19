@@ -60,7 +60,7 @@
   <TextBlock Name="LocationNote" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
   <TextBlock Margin="0,18,0,0" Name="RamLabel"/>
   <Slider Minimum="2" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True" Name="Ram" Margin="0,9,0,12"/>
-  <StackPanel Orientation="Horizontal"><Button Name="Repair">校验并补齐文件</Button><Button Name="Logs" Margin="10,0">打开日志目录</Button><Button Name="WebLink">启用网页唤起</Button></StackPanel>
+  <WrapPanel><Button Name="Repair">校验并补齐文件</Button><Button Name="Logs" Margin="10,0">打开日志目录</Button><Button Name="WebLink">启用网页唤起</Button><Button Name="Shortcut" Margin="10,0,0,0">创建桌面快捷方式</Button></WrapPanel>
   <TextBlock Style="{StaticResource Muted}" Margin="0,15,0,0" Text="使用本服设备凭证和绑定昵称，联机期间请保持启动器运行。工具上报各线路延迟、切换、流量与节省量，个人明细保留 7 天。"/>
   <TextBlock Style="{StaticResource Muted}" Margin="0,7,0,0" Text="仅供本服使用。请确保拥有 Java 版游戏授权并遵守 Minecraft EULA。此项目由玩家制作，与 Mojang 或 Microsoft 无隶属关系。"/>
  </StackPanel></ScrollViewer>
