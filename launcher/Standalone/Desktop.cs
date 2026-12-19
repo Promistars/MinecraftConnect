@@ -247,6 +247,8 @@ partial class MinecraftConnect {
                     // Repair old console registrations as soon as the GUI starts,
                     // even when the user has not bound a device or joined a game.
                     EnableWebLaunch();
+                    await Task.Run(()=>OriginalLauncher.Maintain());
+                    if(exit)return;
                     State(ready,notice??detail);
                 }catch(Exception){
                     if(!exit)State(ready,"网页唤起登记失败。可在设置中重新启用。");
