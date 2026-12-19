@@ -1,0 +1,120 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FriendsMC  ·  独立启动器" Width="1032" Height="678" MinWidth="790" MinHeight="570" WindowStartupLocation="CenterScreen" Background="#101622" Foreground="#FAFBFF" FontFamily="Microsoft YaHei UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+<Window.Resources>
+ <Style TargetType="Button">
+  <Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="#242F43"/><Setter Property="Foreground" Value="#F0F3FF"/><Setter Property="Padding" Value="17,10"/><Setter Property="BorderBrush" Value="#34435A"/><Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+   <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.8"/></Trigger><Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.6"/></Trigger><Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value=".48"/></Trigger></ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="17,8"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/></Style>
+ <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#87F2C4"/><Setter Property="BorderBrush" Value="#46B18B"/><Setter Property="BorderThickness" Value="0,0,0,4"/><Setter Property="Foreground" Value="#0C312B"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="17"/></Style>
+ <Style TargetType="TextBox"><Setter Property="Background" Value="#101622"/><Setter Property="Padding" Value="12,10"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderBrush" Value="#36455E"/><Setter Property="CaretBrush" Value="White"/></Style>
+ <Style x:Key="Muted" TargetType="TextBlock"><Setter Property="Foreground" Value="#AABAD0"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+ <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontSize" Value="25"/><Setter Property="FontWeight" Value="Bold"/></Style>
+</Window.Resources>
+<Grid Background="#101622">
+<Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="*"/><RowDefinition Height="114"/><RowDefinition Height="42"/></Grid.RowDefinitions>
+<Grid Margin="27,0">
+ <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+   <Image Name="Logo" Width="32" Height="32" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+   <TextBlock Text="FRIENDSMC" Margin="12,0,32,0" FontFamily="Segoe UI Black" FontSize="23" VerticalAlignment="Center"/>
+   <Button Name="HomeTab" Style="{StaticResource Nav}">启动</Button><Button Name="ModsTab" Style="{StaticResource Nav}">模组</Button><Button Name="ConfigTab" Style="{StaticResource Nav}">设置</Button>
+ </StackPanel>
+ <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+   <Button Name="Closet" Style="{StaticResource Nav}" Foreground="#C1D1E8">皮肤衣柜  ↗</Button>
+   <Button Name="Account" ToolTip="使用邀请码或换机码绑定设备" Margin="10,0,0,0" Padding="13,8"><StackPanel Orientation="Horizontal"><TextBlock Text="◆" Foreground="#8AEEC3" Margin="0,0,9,0"/><TextBlock Name="Nickname" FontWeight="SemiBold">绑定设备</TextBlock></StackPanel></Button>
+ </StackPanel>
+</Grid>
+<Grid Grid.Row="1" Name="Hero" ClipToBounds="True">
+ <Image Name="Art" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+ <Rectangle><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#F0111625" Offset="0"/><GradientStop Color="#A5141829" Offset=".31"/><GradientStop Color="#00151A27" Offset=".6"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+ <StackPanel Margin="52,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Left">
+  <StackPanel Orientation="Horizontal"><Rectangle Width="20" Height="3" Fill="#84EBC2"/><TextBlock Text="    JAVA EDITION    /    26.4" Foreground="#94F8D1" FontFamily="Consolas" FontSize="15" FontWeight="Bold"/></StackPanel>
+  <Grid Width="280" Height="62" Margin="0,19,0,15" HorizontalAlignment="Left"><Path Data="M0,0h40v8h-40z M24,8h16v8h-16z M16,16h16v8h-16z M8,24h16v8h-16z M0,32h16v8h-16z M0,40h16v8h-16z M0,48h40v8h-40z M56,0h24v8h-24z M48,8h16v8h-16z M72,8h16v8h-16z M48,16h16v8h-16z M72,16h16v8h-16z M48,24h40v8h-40z M48,32h16v8h-16z M72,32h16v8h-16z M48,40h16v8h-16z M72,40h16v8h-16z M48,48h16v8h-16z M72,48h16v8h-16z M96,0h40v8h-40z M96,8h16v8h-16z M96,16h16v8h-16z M96,24h32v8h-32z M96,32h16v8h-16z M96,40h16v8h-16z M96,48h40v8h-40z M144,0h16v8h-16z M144,8h16v8h-16z M144,16h16v8h-16z M144,24h16v8h-16z M144,32h16v8h-16z M144,40h16v8h-16z M144,48h40v8h-40z M200,0h24v8h-24z M192,8h16v8h-16z M216,8h16v8h-16z M192,16h16v8h-16z M216,16h16v8h-16z M192,24h16v8h-16z M216,24h16v8h-16z M192,32h16v8h-16z M216,32h16v8h-16z M192,40h16v8h-16z M216,40h16v8h-16z M200,48h24v8h-24z M240,0h32v8h-32z M240,8h16v8h-16z M264,8h16v8h-16z M240,16h16v8h-16z M264,16h16v8h-16z M240,24h32v8h-32z M240,32h24v8h-24z M240,40h16v8h-16z M264,40h8v8h-8z M240,48h16v8h-16z M264,48h16v8h-16z" Fill="#503047" Margin="0,6,0,0"/><Path Data="M0,0h40v8h-40z M24,8h16v8h-16z M16,16h16v8h-16z M8,24h16v8h-16z M0,32h16v8h-16z M0,40h16v8h-16z M0,48h40v8h-40z M56,0h24v8h-24z M48,8h16v8h-16z M72,8h16v8h-16z M48,16h16v8h-16z M72,16h16v8h-16z M48,24h40v8h-40z M48,32h16v8h-16z M72,32h16v8h-16z M48,40h16v8h-16z M72,40h16v8h-16z M48,48h16v8h-16z M72,48h16v8h-16z M96,0h40v8h-40z M96,8h16v8h-16z M96,16h16v8h-16z M96,24h32v8h-32z M96,32h16v8h-16z M96,40h16v8h-16z M96,48h40v8h-40z M144,0h16v8h-16z M144,8h16v8h-16z M144,16h16v8h-16z M144,24h16v8h-16z M144,32h16v8h-16z M144,40h16v8h-16z M144,48h40v8h-40z M200,0h24v8h-24z M192,8h16v8h-16z M216,8h16v8h-16z M192,16h16v8h-16z M216,16h16v8h-16z M192,24h16v8h-16z M216,24h16v8h-16z M192,32h16v8h-16z M216,32h16v8h-16z M192,40h16v8h-16z M216,40h16v8h-16z M200,48h24v8h-24z M240,0h32v8h-32z M240,8h16v8h-16z M264,8h16v8h-16z M240,16h16v8h-16z M264,16h16v8h-16z M240,24h32v8h-32z M240,32h24v8h-24z M240,40h16v8h-16z M264,40h8v8h-8z M240,48h16v8h-16z M264,48h16v8h-16z" Fill="#FFE6CD"/></Grid>
+  <TextBlock Text="生电生存   ·   困难模式" Foreground="#F2E9EB" FontSize="17"/>
+  <StackPanel Orientation="Horizontal" Margin="0,32,0,0">
+   <Button Style="{StaticResource Action}" Name="Launch" Width="190" Height="54"><StackPanel Orientation="Horizontal"><Path Fill="#16392D" Data="M0 0 L13 8 0 16 Z" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Name="ActionText">一键进服</TextBlock></StackPanel></Button>
+   <Button Name="Folder" Background="#A81C2134" BorderBrush="#5D6377" ToolTip="打开游戏目录" Margin="10,0,0,0" Width="53" Padding="0"><Path Stroke="White" StrokeThickness="1.6" Data="M1 3 H9 L12 6 H21 V19 H1 Z M2 9 H20"/></Button>
+  </StackPanel>
+  <TextBlock Name="Hint" Foreground="#CDD1E3" Margin="0,13,0,0" MaxWidth="360" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" FontSize="13" Text="首次启动自动安装游戏和模组"/>
+ </StackPanel>
+</Grid>
+<Grid Grid.Row="1" Name="Mods" Visibility="Collapsed" Margin="34,8,34,0">
+ <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+ <StackPanel><TextBlock Style="{StaticResource Head}" Text="本服模组"/><TextBlock Name="ModNote" Style="{StaticResource Muted}" Margin="0,8,0,16"/></StackPanel>
+ <Button Name="Sync" HorizontalAlignment="Right" VerticalAlignment="Top">检查并补装</Button>
+ <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="ModList"/></ScrollViewer>
+</Grid>
+<Grid Grid.Row="1" Name="Config" Visibility="Collapsed" Margin="34,6,34,0">
+ <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="0,0,18,0">
+  <TextBlock Style="{StaticResource Head}">启动设置</TextBlock>
+  <DockPanel Margin="0,12,0,8">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button Name="Existing" Foreground="#84EBC2">使用已有游戏</Button>
+    <Button Name="ResetGame" Margin="8,0,0,0">切回独立实例</Button>
+    <Button Name="Browse" Margin="8,0,0,0">选择独立位置</Button>
+   </StackPanel>
+   <TextBlock Name="LocationTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+  <TextBox Name="Location" IsReadOnly="True"/>
+  <TextBlock Name="LocationNote" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
+  <TextBlock Margin="0,18,0,0" Name="RamLabel"/>
+  <Slider Minimum="2" Maximum="8" TickFrequency="1" IsSnapToTickEnabled="True" Name="Ram" Margin="0,9,0,12"/>
+  <StackPanel Orientation="Horizontal"><Button Name="Repair">校验并补齐文件</Button><Button Name="Logs" Margin="10,0">打开日志目录</Button><Button Name="WebLink">启用网页唤起</Button></StackPanel>
+  <TextBlock Style="{StaticResource Muted}" Margin="0,15,0,0" Text="使用本服设备凭证和绑定昵称，联机期间请保持启动器运行。工具上报各线路延迟、切换、流量与节省量，个人明细保留 7 天。"/>
+  <TextBlock Style="{StaticResource Muted}" Margin="0,7,0,0" Text="仅供本服使用。请确保拥有 Java 版游戏授权并遵守 Minecraft EULA。此项目由玩家制作，与 Mojang 或 Microsoft 无隶属关系。"/>
+ </StackPanel></ScrollViewer>
+</Grid>
+<Border Grid.Row="2" Background="#1A2333" CornerRadius="10" Margin="25,17,25,5" Padding="21,0">
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+ <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+  <TextBlock Name="Status" FontWeight="SemiBold" FontSize="16" TextTrimming="CharacterEllipsis">准备就绪</TextBlock>
+  <TextBlock Name="Detail" Margin="0,7,0,0" Foreground="#ACBAD0" FontSize="13" TextTrimming="CharacterEllipsis"/>
+  <ProgressBar Name="Progress" Minimum="0" Maximum="100" Height="5" Margin="0,9,0,0" Background="#35425C" BorderThickness="0" Foreground="#88EFC4" Visibility="Collapsed"/>
+ </StackPanel>
+ <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal"><Button Name="Abort" Visibility="Collapsed">取消</Button><Button Name="Copy" Visibility="Collapsed" Margin="8,0,0,0">复制地址</Button><Button Name="Connect" Margin="8,0,0,0">仅开启联机</Button></StackPanel>
+ </Grid>
+</Border>
+<Grid Grid.Row="3" Margin="29,0">
+ <TextBlock Foreground="#99AAC5" FontSize="12" VerticalAlignment="Center" Name="Meta"/>
+ <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#99AAC5" FontSize="12" Name="Version"/>
+</Grid>
+<Grid Name="Picker" Grid.RowSpan="4" Background="#DC0C121E" Visibility="Collapsed">
+ <Border Padding="26,20" Background="#202B40" CornerRadius="12" Width="654" VerticalAlignment="Center" HorizontalAlignment="Center">
+  <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel>
+   <TextBlock Style="{StaticResource Head}">使用已有游戏</TextBlock>
+   <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,14">选择 .minecraft、versions 或具体版本文件夹。只列出 26.4 + Fabric 0.20.1。</TextBlock>
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Name="Scan" Margin="8,0,0,0">识别</Button>
+    <Button DockPanel.Dock="Right" Name="PickPath" Margin="8,0,0,0">浏览…</Button>
+    <TextBox Name="SourcePath" ToolTip="可以直接粘贴文件夹路径"/>
+   </DockPanel>
+   <TextBlock Margin="0,14,0,6">游戏版本</TextBlock>
+   <ComboBox Name="Versions" Padding="8" Foreground="#152235"/>
+   <TextBlock Margin="0,14,0,6">原来的存档和模组在哪？</TextBlock>
+   <ComboBox Name="DataChoice" Padding="8" Foreground="#152235"/>
+   <Border Background="#111B2D" CornerRadius="5" Padding="12" Margin="0,10,0,0">
+    <TextBlock Name="SelectedPath" Foreground="#86EDC4" TextWrapping="Wrap">选择文件夹，或粘贴路径后点击「识别」。</TextBlock>
+   </Border>
+   <TextBlock Name="ModeWarning" Style="{StaticResource Muted}" Margin="0,8,0,0"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,15,0,0">
+    <Button Name="CancelPick" Margin="0,0,10,0">取消</Button>
+    <Button Name="UseGame" IsEnabled="False" Style="{StaticResource Action}" Padding="20,8">确认使用</Button>
+   </StackPanel>
+  </StackPanel></ScrollViewer>
+ </Border>
+</Grid>
+<Grid Name="Binding" Grid.RowSpan="4" Background="#DA0C121E" Visibility="Collapsed">
+ <Border Padding="30" Background="#202B40" CornerRadius="12" Width="440" VerticalAlignment="Center" HorizontalAlignment="Center">
+  <StackPanel>
+   <TextBlock Style="{StaticResource Head}">绑定游戏昵称</TextBlock>
+   <TextBlock Style="{StaticResource Muted}" Margin="0,9,0,16" Text="请输入服主提供的专属代码。换机时使用原昵称，绑定成功后旧电脑会失效。"/>
+   <TextBlock Text="游戏昵称" Margin="0,0,0,6"/><TextBox Name="Player" MaxLength="16"/>
+   <TextBlock Text="邀请码或换机码" Margin="0,12,0,6"/><PasswordBox Name="Code" Background="#101622" Foreground="White" Padding="12,10" MaxLength="37" BorderBrush="#36455E"/>
+   <TextBlock Style="{StaticResource Muted}" Margin="0,10,0,0" Text="联机时上报线路延迟、切换及流量，个人明细保留 7 天。"/>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0"><Button Name="CancelBind" Margin="0,0,10,0">取消</Button><Button Name="DoBind" Style="{StaticResource Action}" Padding="20,8">验证并继续</Button></StackPanel>
+  </StackPanel>
+ </Border>
+</Grid>
+</Grid>
+</Window>

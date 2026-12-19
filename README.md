@@ -1,5 +1,7 @@
 # MinecraftConnect
 
+最新的 [Windows 独立启动器源码](launcher/) 按版本归档。可在 Git 标签中选择 launcher-v 开头的历史快照。下文说明根目录的早期联机工具及配套网关。
+
 MinecraftConnect 让好友用本机地址连接自建的 Minecraft Java 服务器。玩家把联机工具显示的地址填进游戏，工具负责设备认证、选择公网线路和转发数据。服主通过邀请码管理玩家，在 Linux 上维护一套白名单和设备绑定记录。
 
 **适配范围**　Windows 客户端 · Linux 网关 · Minecraft Java 26.4（协议 778）· 离线 UUID
