@@ -134,10 +134,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
-<script defer src="/mc?closet=script&amp;v=6"></script><script defer src="/mc?hub=js&amp;v=13"></script>
+<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=14"></script>
 <div class="body">
 <section id="guide" aria-labelledby="guide-title">
-<div><div class="guide-stamp" data-guide-version="2026.12.20.1">玩家指南　·　2026.12.20</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div><div class="guide-stamp" data-guide-version="2026.12.21.1">玩家指南　·　2026.12.21</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
 <div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
 <div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
 <div id="guide-results" hidden></div>
@@ -277,7 +277,8 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p><kbd>K</kbd> 是默认浏览器的衣柜快捷入口。要留在原标签页，在<a href="#hub">生存手册与皮肤衣柜</a>点一次「用联机工具授权」即可。</p></details>
 <details><summary>衣柜已打开，生存手册还没显示？</summary>
 <p>看到昵称和「已授权」就表示配对成功。手册数据加载失败时，网页会自动重试，也可以点「重试加载手册」。衣柜可以继续使用，无需再核对配对码。</p></details>
-<details><summary>授权没反应，或显示已过期？</summary>
+<details data-search="认证失败 网络错误"><summary>授权没反应，或显示已过期？</summary>
+<p>在一个标签页内完成授权。看到「正在重试」时保留页面，网页会继续等待，不用重复点按钮。若显示「打开联机工具」，请点一次唤起启动器。被拒绝或过期后需要重新发起授权。</p>
 <p>请求在 90 秒内有效。没看到弹窗可先点「取消等待」，在已绑定的电脑打开独立启动器，点击「设置 → 启用网页唤起」，再刷新网页授权。</p>
 <p>登录有效期 12 小时，配对最长保留 30 天。清除浏览器数据、换电脑或网页服务重启后，需要重新配对。</p></details>
 <details id="map-help"><summary>怎样看末地和下界两层地图？</summary>

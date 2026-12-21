@@ -139,13 +139,42 @@
   drop.onclick=()=>{if(confirm('从衣柜移除这件皮肤？')) run(async()=>{await api('delete&id='+chosen.id,'');await list();});};
   // Only the challenge goes to the launcher. The polling secret stays in this tab.
   let pending;
-  function authPost(op,body) {
-    return fetch(endpoint(op),{method:'POST',headers:{'X-FriendsMC-Action':'1'},body,
-      credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+  async function authPost(job,op,body) {
+    // Retry only the browser handshake. Never relaunch the protocol handler or
+    // retry an approval, redeemed ticket, management command or rejected login.
+    const waits=op==='begin'?[800,1800]:[800,1800,3500,5500];
+    for(let attempt=0;pending===job;attempt++){
+      const controller=job.request=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),12000);
+      let status=0;
+      try{
+        const r=await fetch(endpoint(op),{method:'POST',headers:{'X-FriendsMC-Action':'1'},body,
+          credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal});
+        status=r.status;
+        if(status!==408 && status<500){
+          const data=status===200?await r.json():null;
+          return {status,data};
+        }
+      }catch(e){
+        if(pending!==job)return;
+        if(e instanceof SyntaxError)throw e;
+      }finally{clearTimeout(timer);job.request=null;}
+      if(pending!==job)return;
+      if(attempt===waits.length){
+        endAuth(job,status===530?'公网入口暂时不可用（530）。请稍后再试。':
+          '授权服务暂时无法连接'+(status?'（'+status+'）':'')+'，请稍后重试。');
+        return;
+      }
+      const msg='连接不稳定，正在重试 '+(attempt+1)+'/'+waits.length+'，无需重复点击。';
+      if(op==='begin')job.status.textContent=msg;
+      else job.retry.textContent=' '+msg;
+      await new Promise(resolve=>setTimeout(resolve,waits[attempt]));
+    }
   }
   function endAuth(job,text='') {
     if (job!==pending) return;
     pending=null;
+    job.request?.abort();
     clearTimeout(job.timer);
     clearTimeout(job.expiry);
     clearTimeout(job.help);
@@ -209,18 +238,20 @@
   async function poll(job) {
     if (job!==pending) return;
     try {
-      const reply=await authPost('finish',job.secret);
+      const reply=await authPost(job,'finish',job.secret);
       if (job!==pending) return;
+      job.retry.textContent='';
       if (reply.status===202) {
         job.timer=setTimeout(()=>poll(job),1200);
       } else if (reply.status===200) {
-        const data=await reply.json();
-        if (job!==pending) return;
+        const data=reply.data;
         if(!data.name){endAuth(job,'未收到登录信息，请重新授权。');return;}
         endAuth(job);
         authorized(job.area,data);
+      } else if (reply.status===401) {
+        lock('设备验证未通过，请先检查启动器中的绑定。');
       } else if (reply.status===403) {
-        endAuth(job,'已拒绝授权。确认是本人操作后，可重新点击授权。');
+        endAuth(job,'授权被拒绝或浏览器配对信息已变化。请在一个标签页内重新授权。');
       } else if (reply.status===410) {
         endAuth(job,'本次授权已过期，请重新点击授权。');
       } else {
@@ -235,6 +266,8 @@
     const digits=document.createElement('strong');
     digits.textContent=job.code;
     job.status.replaceChildren('配对码 ',digits,'　首次配对请核对工具弹窗中的数字，一致才点「是」。已配对的浏览器会自动完成。');
+    job.retry=document.createElement('span');
+    job.status.append(job.retry);
     try { location.assign('friendsmc-mc://authorize/'+job.challenge); }
     catch { endAuth(job,'无法打开联机工具。请先运行新版工具，再点击授权。');return; }
     job.timer=setTimeout(()=>poll(job),700);
@@ -257,11 +290,10 @@
     document.querySelectorAll('[data-mc-auth]').forEach(x=>{x.disabled=true;});
     btn.textContent='准备授权…';
     try {
-      const reply=await authPost('begin','');
+      const reply=await authPost(job,'begin','');
       if (job!==pending) return;
-      if (!reply.ok) {endAuth(job,'暂时无法开始授权，请稍后重试。');return;}
-      const {challenge,secret,ttl,code}=await reply.json();
-      if (job!==pending) return;
+      if (reply.status!==200) {endAuth(job,'暂时无法开始授权（'+reply.status+'），请稍后重试。');return;}
+      const {challenge,secret,ttl,code}=reply.data;
       if (![challenge,secret].every(s=>typeof s==='string' && /^[a-f0-9]{64}$/.test(s)) ||
           !Number.isFinite(ttl) || ttl<=0 || typeof code!=='string' || !/^\d{6}$/.test(code)) {
         endAuth(job,'授权服务暂时不可用，请稍后重试。');return;

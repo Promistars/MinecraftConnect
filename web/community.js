@@ -2,6 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id), root=$('hub'), view=$('hub-view'), msg=$('hub-msg');
 let state, tab='world', metric='play', who, chart='tps', member, working, timer, clean=()=>{}, last=0;
+let renewing=null;
 const dims={overworld:'主世界',the_nether:'下界',the_end:'末地'};
 const labels={play:'游玩时长',mined:'挖掘方块',distance:'移动距离',kills:'生物击杀',deaths:'死亡次数',achievements:'进度'};
 const charts={tps:['TPS',1],mspt:['每刻耗时 · ms',2],heap:['堆内存 · MiB',3],gc:['GC 累计 · ms',4],chunk:['区块峰值 · ms',5],bj:['线路一 · ms',6],wh:['线路二 · ms',7],sh:['线路三 · ms',8]};
@@ -60,7 +61,7 @@ async function api(op,body){
  return r.json();
 }
 function lock(){
- member=working=state=who=null;last=0;tab='world';clean();clean=()=>{};
+ member=working=state=who=renewing=null;last=0;tab='world';clean();clean=()=>{};
  layer='overworld';cameras.clear();
  for(const tile of terrain.values())cancelTile(tile);
  terrain.clear();tileEpoch++;
@@ -105,12 +106,19 @@ async function update(force=false,authArea=''){
   const me=state.players.find(p=>p.name===state.me);
   $('hub-who').replaceChildren(...(me?[face(me)]:[]),state.me+(state.admin?' · 服主':'')+' · 已授权');
   if(!old||old.me!==state.me||old.admin!==state.admin||force||tab==='status')show(tab);
-  else if(authArea && tab==='admin' && $('hub-reauth')){
+  else if(renewing===active && tab==='admin' && $('hub-reauth')){
    if(view.querySelector('.h-section')){
+    const panel=$('admin-renew');
+    const fresh=await api('admin');
+    if(member!==active || tab!=='admin' || panel!==$('admin-renew'))return;
+    renewing=null;
     $('admin-renew').remove();
     if($('hub-routes'))$('hub-routes').hidden=false;
     if($('hub-traffic'))$('hub-traffic').hidden=false;
-    if($('hub-backups'))$('hub-backups').hidden=false;
+    if($('hub-backups')){
+     renderBackups($('hub-backups'),fresh.backups);
+     $('hub-backups').hidden=false;
+    }
     flash('管理授权已更新，请再次确认刚才的操作。');
    }else show('admin');
   }
@@ -137,6 +145,7 @@ async function save(op,data,result='已保存'){
  await api(op,data);await update(true);flash(result);
 }
 function show(k){
+ renewing=null;
  clean();clean=()=>{};tab=k;
  const tabs={world:'世界地图',rank:'玩家榜',pins:'坐标',photos:'相册',news:'公告',status:'服况'};
  if(state.admin)tabs.admin='服主管理';
@@ -859,6 +868,7 @@ async function admin(){
 document.addEventListener('friendsmc-locked',lock);
 document.addEventListener('friendsmc-authorized',e=>{
  member=e.detail;
+ renewing=member.area==='admin'?member:null;
  update(false,member.area);
 });
 $('hub-retry').onclick=()=>update();
