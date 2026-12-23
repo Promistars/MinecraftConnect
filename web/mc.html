@@ -109,7 +109,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 @media(max-width:58rem){#guide{grid-template-columns:1fr}.body{row-gap:22px}.guide-links a{flex:1 0 27%;font-size:14px;padding:7px 4px}}
 @media(max-width:26rem){.guide-links a{flex-basis:40%}.quick .actual-port{grid-column:1/-1}.body .guide-stamp{font-size:13px}}
 
-</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=3"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
+</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=4"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
 <header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>Windows 64 位独立启动器 2.0.9.0 · 整合包 v13<br>自动安装游戏与模组，也能沿用已有存档。首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护，遇到危险提示先联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 下载独立启动器</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
 <div class="quick"><span>手动连接默认地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span class="actual-port">端口变化时，在启动器按 <b>C</b> 复制实际地址。<a href="#port-guide">端口帮助</a></span><span id="notice" role="status"></span></div>
 <section id="hub" aria-labelledby="hub-title">
@@ -134,10 +134,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
-<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=14"></script>
+<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=15"></script>
 <div class="body">
 <section id="guide" aria-labelledby="guide-title">
-<div><div class="guide-stamp" data-guide-version="2026.12.24.1">玩家指南　·　2026.12.24</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div><div class="guide-stamp" data-guide-version="2026.12.24.2">玩家指南　·　2026.12.24</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
 <div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
 <div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
 <div id="guide-results" hidden></div>
@@ -221,9 +221,11 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <details data-search="GCA 自动补给 材料"><summary>怎样让假人自动补货？</summary>
 <p>服务器已启用 GugleCarpetAddition（GCA）假人自动补货，无需在客户端安装。空手右键假人，给它手里放一组消耗品，再往普通背包放同种、同属性的备用物品。让假人持续使用物品，手中余量较低时会从背包补充。</p>
 <p>补货会消耗库存。请提前放好备用物品，不要等假人空手后才补。自动进食仍可同时使用。工具自动替换是另一项规则，本次只启用消耗品补货。</p></details>
-<details data-search="世吞 空置域 Bobby 视距 区块加载"><summary>从边缘看不全世吞，怎么判断机器是否在运行？</summary>
+<details data-search="世吞 施工模式 空置域 Bobby 视距 区块加载"><summary>从边缘看不全世吞，怎么判断机器是否在运行？</summary>
 <p><b>查看静态全景</b>　先把游戏渲染距离调到 20～24 个区块，绕场走一圈并经过中间，让 Bobby 缓存需要的地形。站在角落看对角时，距离比看正对面更远。缓存显示上次收到的地形，无法核对远端活塞和 TNT 的实时状态。</p>
-<p><b>保持机器运行</b>　发送视距为 8，模拟距离为 10。中心假人能帮助加载区块，但不会把远端画面发给你。按 F3 + G 查看区块边界，把折返站、扫地机和额外伸出的部分也算进范围。先停机检查整个行程的加载覆盖，避免唯一负责加载的玩家或假人中途离开。</p></details>
+<p><b>日常模式</b>　发送视距为 8，模拟距离为 10。中心假人能帮助加载区块，但不会把远端画面发给你。按 F3 + G 查看区块边界，把折返站、扫地机和额外伸出的部分也算进范围。先停机检查整个行程的加载覆盖，避免唯一负责加载的玩家或假人中途离开。</p>
+<p><b>实时施工</b>　服主在「生存手册 → 服主管理 → 世吞施工模式」按人开启。选中的玩家把渲染距离调到 20 或更高，发送视距上限为 20，模拟半径为 17。等面板显示 1225 / 1225 后，再核对折返站和整段行程是否都在玩家所在区块的东西、南北各 17 个区块范围内。远处实体仍受追踪距离限制。</p>
+<p>施工会增加流量和服务器负载。移动、换维度、下线或关闭前先停机。离线后撤销额外加载，下次上线自动恢复。完工后请服主关闭。</p></details>
 <details><summary>Carpet 假人持续攻击时怎么吃东西？</summary>
 <p>空手右键假人，把面包、牛排或金胡萝卜放进普通背包。留在潜影盒里的食物不会被取出。主副手仍可拿剑和图腾。</p><p>饥饿值降到 16/20（还剩 8 个鸡腿）或以下时，假人会暂停攻击、进食，然后继续原来的动作。普通食物吃完会吃腐肉，饥饿效果仍会生效。食物耗尽后仍有饿死风险。</p></details>
 <details><summary>墓碑如何取物，哪些有保护？</summary>

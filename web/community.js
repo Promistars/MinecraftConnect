@@ -113,6 +113,9 @@ async function update(force=false,authArea=''){
     if(member!==active || tab!=='admin' || panel!==$('admin-renew'))return;
     renewing=null;
     $('admin-renew').remove();
+    if($('hub-construction')){
+     renderConstruction($('hub-construction'),fresh);$('hub-construction').hidden=false;
+    }
     if($('hub-routes'))$('hub-routes').hidden=false;
     if($('hub-traffic'))$('hub-traffic').hidden=false;
     if($('hub-backups')){
@@ -126,7 +129,9 @@ async function update(force=false,authArea=''){
   else if(tab==='admin' && $('hub-backups') && !$('hub-reauth')){
    const panel=$('hub-backups');
    const result=await api('admin');
-   if(member===active && panel.isConnected)renderBackups(panel,result.backups);
+   if(member===active && panel.isConnected){
+    renderBackups(panel,result.backups);renderConstruction($('hub-construction'),result);
+   }
    if(member===active && panel.isConnected && result.traffic && $('hub-traffic') &&
       !$('hub-traffic').querySelector('details[open]'))renderTraffic($('hub-traffic'),result.traffic);
   }
@@ -422,6 +427,7 @@ function renewAdmin(){
  if($('hub-routes'))$('hub-routes').hidden=true;
  if($('hub-traffic'))$('hub-traffic').hidden=true;
  if($('hub-backups'))$('hub-backups').hidden=true;
+ if($('hub-construction'))$('hub-construction').hidden=true;
  if($('hub-reauth'))return;
  const action=el('button','h-main','重新授权');
  action.type='button';action.id='hub-reauth';action.dataset.mcAuth='admin';
@@ -820,6 +826,44 @@ function renderTraffic(panel,data){
    hint('低于 1 GiB 降低优先级，低于 256 MiB 尽量保留。估算耗尽仍可救急。停用后不再新选，现有主线等其他线路就绪再切换。'));
 }
 
+function renderConstruction(panel,data){
+ const model=data.construction;
+ if(!panel||!model||$('hub-reauth'))return;
+ const people=model.players,active=people.filter(p=>p.live).length;
+ const signature=JSON.stringify([model,people.map(p=>state.players.some(x=>x.name===p.name&&x.online))]);
+ if(panel.snapshot===signature)return;
+ panel.snapshot=signature;
+ const title=line(el('h3','','世吞施工模式'),b(model.synced?'生效中 '+active+' 人 · 已选 '+people.filter(p=>p.enabled).length+' 人':model.fresh?'等待游戏服确认':'暂时无法确认状态'));
+ panel.replaceChildren(title,hint('仅选中的真人在线时生效。发送视距上限 20，模拟半径 17。建议游戏渲染距离调至 20 以上。普通玩家仍按日常设置。'),
+   hint('开机前确认 1225 个区块已就绪，按 F3 + G 核对机器边界。加载范围随玩家移动，离开、换维度或关闭前请先停机。'));
+ for(const p of people){
+  const live=p.live,online=state.players.some(x=>x.name===p.name&&x.online);
+  const detail=live?'视距 '+live.view+' · 运算区块 '+live.readyChunks+' / 1225'+
+    (live.readyChunks===1225?' 已就绪':' 加载中')+(live.view<20?' · 请调高渲染距离':''):
+    !model.fresh?'状态待核实':!model.synced?'同步中':p.enabled?(online?'尚未生效':'下次上线生效'):'日常模式';
+  const label=p.enabled?'关闭施工':'开启施工';
+  const toggle=button(label,async()=>{
+   if(!confirm('为 '+p.name+' '+label+'？'+(p.enabled?'请确认世吞已停机，额外加载范围会撤销。':'在线时会增加服务器负载和流量，离线后保留选择。')))return;
+   const result=await api('construction',{name:p.name,enabled:!p.enabled,revision:model.revision});
+   if(!panel.isConnected||$('hub-reauth'))return;
+   renderConstruction(panel,result);
+   flash('已保存 '+p.name+' 的设置，正在核对游戏服状态。');
+   setTimeout(async()=>{
+    if(!panel.isConnected||$('hub-reauth'))return;
+    try{const next=await api('admin');if(panel.isConnected)renderConstruction(panel,next);}catch(e){flash(e.message);}
+   },3000);
+  },p.enabled?'':'h-main');
+  toggle.setAttribute('aria-label',p.name+' '+label);
+  const info=div('build-detail',b(p.name),hint(detail));
+  if(live){
+   const meter=el('progress');meter.max=1225;meter.value=live.readyChunks;
+   meter.setAttribute('aria-label',p.name+' 运算区块');info.append(meter);
+  }
+  panel.append(div('h-line build-player'+(p.enabled?' build-selected':''),info,toggle));
+ }
+ if(!people.length)panel.append(hint('暂无已绑定的白名单玩家。'));
+}
+
 async function admin(){
  view.append(hint('正在读取管理信息…'));
  try{
@@ -836,6 +880,10 @@ async function admin(){
     hint('正常手动停服会保持关闭。异常退出时守护器会在 10 分钟内最多尝试 3 次。')));
   const archives=div('h-section');archives.id='hub-backups';archives.setAttribute('aria-live','polite');
   renderBackups(archives,a.backups);view.append(archives);
+  if(a.construction){
+   const area=div('h-section');area.id='hub-construction';view.append(area);
+   renderConstruction(area,a);
+  }
   if(a.traffic){
    const meter=div('h-section');meter.id='hub-traffic';
    renderTraffic(meter,a.traffic);view.append(meter);

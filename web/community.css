@@ -184,3 +184,10 @@
  #hub .meter-week button{font-size:10px;letter-spacing:-.5px}
  .meter-breakdown td{font-size:12px}
 }
+
+#hub-construction .build-player{padding:12px;border-left:4px solid transparent}
+#hub-construction .build-selected{background:#edf4dc;border-left-color:#417254}
+#hub-construction .build-detail{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+#hub-construction .build-detail p{margin:3px 0}
+#hub-construction progress{display:block;width:min(100%,270px);height:10px;accent-color:#357054}
+#hub-construction h3{margin:0}
