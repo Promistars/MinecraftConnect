@@ -110,7 +110,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 @media(max-width:26rem){.guide-links a{flex-basis:40%}.quick .actual-port{grid-column:1/-1}.body .guide-stamp{font-size:13px}}
 
 </style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=5"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
-<header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>Windows 64 位独立启动器 2.0.9.0 · 整合包 v13<br>自动安装游戏与模组，也能沿用已有存档。首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护，遇到危险提示先联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 下载独立启动器</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
+<header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>Windows 64 位独立启动器 2.0.10.0 · 整合包 v13<br>自动安装游戏与模组，也能沿用已有存档。首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护，遇到危险提示先联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 下载独立启动器</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
 <div class="quick"><span>手动连接默认地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span class="actual-port">端口变化时，在启动器按 <b>C</b> 复制实际地址。<a href="#port-guide">端口帮助</a></span><span id="notice" role="status"></span></div>
 <section id="hub" aria-labelledby="hub-title">
 <div class="hub-top"><div><span class="hub-kicker">FRIENDSMC &nbsp; / &nbsp; 生存世界</span><h2 id="hub-title">生存手册<span id="member-join">与皮肤衣柜</span><a id="to-closet" href="#community" hidden>去衣柜 ↓</a></h2></div><div id="hub-who" role="status"></div></div>
@@ -134,10 +134,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
-<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=16"></script>
+<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=17"></script>
 <div class="body">
 <section id="guide" aria-labelledby="guide-title">
-<div><div class="guide-stamp" data-guide-version="2026.12.25.1">玩家指南　·　2026.12.25</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div><div class="guide-stamp" data-guide-version="2026.12.25.2">玩家指南　·　2026.12.25</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
 <div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
 <div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
 <div id="guide-results" hidden></div>
@@ -188,7 +188,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 </article>
 <article id="mods-guide">
 <h2>老玩家如何更新</h2>
-<p class="tip"><strong>当前版本</strong>　启动器 2.0.9.0 · 整合包 v13（含前置共 31 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
+<p class="tip"><strong>当前版本</strong>　启动器 2.0.10.0 · 整合包 v13（含前置共 31 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
 <p><b>先更新启动器</b>　关掉游戏和启动器，联网打开平时使用的 EXE。等窗口下方完成检查，再看右下角版本号。<a href="#terminal-help">旧版弹出黑窗怎么办？</a></p>
 <p><b>再同步模组</b>　点「一键进服」即可自动检查。暂时不进服，可在「模组」页点「检查并补装」。已禁用的项目会保持禁用。手动安装过不同版本的同名模组时，请先核对提示中的文件。</p>
 <p>Modrinth 连续 12 秒没有下载进度、连接失败或校验失败时，启动器会自动尝试本服备用源。保留窗口并等待完成，两个来源都会按同一份签名清单校验。</p>
@@ -209,6 +209,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p><strong>投影打印机四改版 · 1.2.0</strong>　加载并定位投影，备好材料。默认先按 <kbd>Z</kbd> 再按 <kbd>Y</kbd> 打开打印机设置，启用「打印」。靠近投影，按 <kbd>Caps Lock</kbd> 打开「工作开关」，再按一次停止。打印模式和工作开关都要打开。初次使用建议先小范围试放。</p></details>
 <details><summary>潜影盒取物与聊天头像</summary>
 <p><strong>随身打开潜影盒</strong>　在生存模式打开背包或箱子，确保鼠标光标上没有物品，右键点击潜影盒即可打开。用 <kbd>Shift</kbd> + 左键快速取放物品。光标拿着物品时，右键会尝试把它放进盒子。Ready Shulker 由服务器提供，创造模式不支持此操作。</p><p><strong>聊天头像</strong>　Chat Heads 会在玩家的聊天消息旁显示头像。可以在「模组 → Chat Heads」里调整显示。</p></details>
+<details id="ore-guide"><summary>矿透材质包怎么开关？</summary>
+<p>使用 2.0.10.0 或更新版本的独立启动器「一键进服」，进入世界后按 <kbd>F8</kbd> 开启矿透，再按一次关闭。笔记本可以试试 <kbd>Fn</kbd> + <kbd>F8</kbd>。默认关闭，其他玩家的画面不会改变。</p>
+<p>材质包会隐藏石头、深板岩、下界岩等常见地层，突出矿石和远古残骸。切换时会重新加载资源，请等加载完成再操作。未加载的区块和被客户端剔除的地形仍不可见。</p>
+<p>如需改键，请在「选项 → 控制 → 按键绑定」中找「切换矿透材质包」。仅开启联机再用外部启动器启动游戏不会加载该组件。</p></details>
 <details><summary>小地图、世界地图与 MiniHUD</summary>
 <p>在游戏中按 <kbd>M</kbd> 打开 Xaero 世界地图，<kbd>Y</kbd> 调整小地图，<kbd>B</kbd> 记录路径点。若已改键或按键冲突，请在游戏的按键设置里查看实际绑定。</p><p><strong>MiniHUD</strong>　按 <kbd>H</kbd> 开关信息显示，按住 <kbd>H</kbd> 再按 <kbd>C</kbd> 打开配置，选择信息行和叠加层。结构边界由服务器的 Servux 提供，无需另装客户端前置。</p></details>
 <details><summary>配方、拼音搜索与方块信息</summary>
@@ -304,7 +308,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p>在「生存手册 → 服主管理」顶部的「整服备份」点「手动备份」。允许玩家在线，存档时会短暂占用服务器。面板会单独刷新排队、存档和校验状态。看到校验通过后展开「查看备份与回档」，按中国标准时间核对备份开始时间和校验完成时间。备份轮换后总份数会保持不变。若连接中断，先点「刷新状态」，不要重复提交。</p></details>
 <details><summary>服主如何选择备份回档？</summary>
 <p>进入「服主管理 → 整服备份 → 查看备份与回档」，在目标记录旁点「回档到此处」，核对日期和时间，输入“回档”后确认。系统会先校验、解包，再公告并倒计时 60 秒。提交后关闭网页不会取消任务。</p>
-<p>所有维度、玩家位置、背包与进度一起回退。设备绑定、白名单、OP 和服务器配置保留。等面板显示回档完成后再进服。原世界会单独保存在服务器上。</p></details>
+<p>所有维度、玩家位置、背包与进度一起回退。设备绑定、白名单、OP 和服务器配置保留。等面板显示回档完成后再进服。服务器只保留最近一次成功回档前的世界，等新世界启动成功后再清理旧副本。常规备份不受影响。</p></details>
 </aside></div></main><footer>FriendsMC_server · Minecraft 好友服务器</footer>
 <script>
 const warningSection=document.getElementById('first-run-warning');

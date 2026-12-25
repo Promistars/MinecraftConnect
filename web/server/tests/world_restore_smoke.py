@@ -21,7 +21,7 @@ class Game:
 
 
 def test(stream,broken=False):
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
         root=Path(tmp)
         state=root/'friendsmc-state'
         state.mkdir()
@@ -40,7 +40,24 @@ def test(stream,broken=False):
             w.JOB.write_text(json.dumps(job))
             w.claim()
             assert not w.PENDING.exists()
+            base=root/'isolated-tests'
+            saved=base/'web-restore-mc-20261220T123456Z-previous'
+            def copy_old(path):
+                path.mkdir()
+                w.shutil.copytree(w.WORLD,path/'world-before')
+                w.register(path)
+            copy_old(saved)
+            untouched=base/'web-restore-mc-20261220T123456Z-untouched'
+            copy_old(untouched)
+            (untouched/'retained.json').unlink()
+            unsafe=base/'web-restore-mc-20261220T123456Z-unsafe'
+            copy_old(unsafe)
+            (unsafe/'world-before/link').symlink_to(w.WORLD)
+            modified=base/'web-restore-mc-20261220T123456Z-modified'
+            copy_old(modified)
+            (modified/'world-before/level.dat').write_bytes(b'changed')
             def start(game):
+                assert (saved/'world-before/level.dat').exists()
                 if broken and (w.WORLD/'level.dat').read_bytes()!=b'original':raise RuntimeError('simulated failure')
                 game.pid=124
                 w.HOLD.unlink()
@@ -50,8 +67,15 @@ def test(stream,broken=False):
                     if not broken or str(e)!='simulated failure':raise
             assert w.read(w.JOB)['step']==('reverted' if broken else 'done')
             assert ((w.WORLD/'level.dat').read_bytes()==b'original')==broken
+            assert saved.exists()==broken
+            assert all((p/'world-before/level.dat').exists() for p in [untouched,unsafe,modified])
+            new=[p for p in base.iterdir() if p not in (saved,untouched,unsafe,modified)]
+            assert len(new)==1
             if not broken:
-                assert next((root/'isolated-tests').glob('*/world-before/level.dat')).read_bytes()==b'original'
+                assert (new[0]/'world-before/level.dat').read_bytes()==b'original'
+                assert w.retained(new[0])==w.read(new[0]/'retained.json')
+            else:
+                assert not (new[0]/'retained.json').exists()
             assert (root/'ops.json').read_text()=='preserved' and k.pid==124
             assert '60 ' in k.LOG.read_text()
             print('PASS fallback' if broken else 'PASS restore + retained old world')

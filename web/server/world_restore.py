@@ -147,6 +147,57 @@ def countdown(k,job):
         if n:say(k,'[回档] 还有 '+str(n)+' 秒停服。')
 
 
+def retained(folder):
+    base=ROOT/'isolated-tests'
+    ensure(base.resolve()==base and folder.parent==base and folder.resolve()==folder,'invalid retention path')
+    old=folder/'world-before'
+    ensure(old.resolve()==old and old.is_dir() and not os.path.ismount(old),'unsafe previous world')
+    s=old.stat()
+    ensure(s.st_uid==os.getuid() and s.st_dev==WORLD.stat().st_dev and not old.samefile(WORLD),'unsafe owner')
+    for name in ('level.dat','session.lock'):
+        p=old/name
+        ensure(p.resolve()==p and p.is_file() and not p.samefile(WORLD/name),'invalid previous world')
+    return dict(folder=folder.name,inode=s.st_ino,level=checksum(old/'level.dat').hex())
+
+
+def register(folder):
+    marker=folder/'retained.json'
+    data=retained(folder)
+    with marker.open('x') as f:
+        json.dump(data,f)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def prune(folder):
+    # Only successful switches write this receipt. Never select a directory by age.
+    ensure(read(folder/'retained.json')==retained(folder),'missing latest world')
+    for other in folder.parent.iterdir():
+        if other==folder or other.is_symlink() or not other.is_dir():continue
+        marker=other/'retained.json'
+        if not marker.is_file() or marker.is_symlink():continue
+        try:
+            if set(p.name for p in other.iterdir())!={'retained.json','world-before'}:continue
+            if not other.name.startswith('web-restore-mc-'):continue
+            if read(marker)!=retained(other):continue
+            old=other/'world-before'
+            with (old/'session.lock').open('rb+') as lock:
+                fcntl.lockf(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                ensure(shutil.rmtree.avoids_symlink_attacks,'requires fd-safe cleanup')
+                dev=old.stat().st_dev
+                for p in old.rglob('*'):
+                    info=p.lstat()
+                    ensure(info.st_dev==dev and (stat.S_ISREG(info.st_mode)
+                           or (stat.S_ISDIR(info.st_mode) and not os.path.ismount(p))),'unsafe contents')
+                ensure(read(marker)==retained(other) and read(folder/'retained.json')==retained(folder),'world changed')
+                shutil.rmtree(old)
+            marker.unlink()
+            other.rmdir()
+            print('retired previous world',other.name,flush=True)
+        except Exception as exc:
+            print('retention skipped',other.name,type(exc).__name__,flush=True)
+
+
 def switch(k,job,folder,expected):
     work=folder/'incoming'
     old=folder/'world-before'
@@ -186,6 +237,11 @@ def switch(k,job,folder,expected):
         else:
             phase(job,'inspect')
         raise
+    try:
+        register(folder)
+        prune(folder)
+    except Exception as exc:
+        print('retention deferred',type(exc).__name__,flush=True)
     phase(job,'done')
     try:k.command('say [回档完成] 世界及玩家进度已恢复，可以重新加入。')
     except OSError:pass

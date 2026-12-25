@@ -481,7 +481,7 @@ function mountBackups(panel,initial){
   const name=el('h3','','确认回档到这份备份？');name.id='bk-confirm-title';
   modal=el('dialog','bk-confirm',name,b('开始备份 · '+backupTime(snap.started)+' 中国标准时间'),
    hint('备份编号 '+snap.snapshot),hint('主世界、下界、末地及所有玩家的背包、位置和进度会一起回退。权限、设备绑定和服务配置保留。'),
-   hint('校验通过后发公告，倒计时 60 秒再停服。切换前会保留原世界。提交后关闭网页不会取消任务。'),
+   hint('校验通过后发公告，倒计时 60 秒再停服。只保留最近一次成功回档前的世界，更早的回档副本将自动清理。提交后关闭网页不会取消任务。'),
    el('label','','请输入“回档”确认',field),row(cancel,confirm));
   modal.setAttribute('aria-labelledby',name.id);
   modal.oncancel=e=>{e.preventDefault();close();};
