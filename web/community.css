@@ -191,3 +191,14 @@
 #hub-construction .build-detail p{margin:3px 0}
 #hub-construction progress{display:block;width:min(100%,270px);height:10px;accent-color:#357054}
 #hub-construction h3{margin:0}
+
+#hub-backups .bk-activity{padding:10px 12px;background:#eef3df;border-left:4px solid #437059;margin:12px 0}
+#hub-backups .bk-progress{display:block;width:100%;height:8px;accent-color:#3a7054;margin-top:8px}
+#hub-backups .bk-history{margin:12px 0}
+#hub-backups .bk-meta{min-width:0;flex:1 1 225px;font-variant-numeric:tabular-nums}
+#hub-backups .bk-meta p,#hub-backups .bk-status p{margin:3px 0 8px}
+#hub-backups .bk-confirm{width:min(440px,92vw);max-height:90dvh;overflow:auto;color:#23372e;background:#fffcf3;border:3px solid #314a3e;padding:clamp(14px,4vw,25px);box-sizing:border-box;overflow-wrap:anywhere}
+#hub-backups .bk-confirm::backdrop{background:#0e221cc4}
+#hub-backups .bk-confirm input{display:block;width:100%;margin:8px 0 16px;box-sizing:border-box}
+#hub-backups .bk-confirm .h-row{justify-content:flex-end}
+#hub-backups .bk-confirm h3{margin-top:0}

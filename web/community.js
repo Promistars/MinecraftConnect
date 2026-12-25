@@ -47,6 +47,7 @@ async function api(op,body){
  const active=member;
  if(!active)throw Error('请先授权。');
  const opts={cache:'no-store',credentials:'same-origin'};
+ if(['admin','restore','backups','backup'].includes(op))opts.signal=AbortSignal.timeout(15000);
  if(op==='state')opts.signal=AbortSignal.timeout(10000);
  if(op==='routes')opts.signal=AbortSignal.timeout(20000);
  if(body!==undefined)Object.assign(opts,{method:'POST',headers:{'X-FriendsMC-Action':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
@@ -119,8 +120,8 @@ async function update(force=false,authArea=''){
     if($('hub-routes'))$('hub-routes').hidden=false;
     if($('hub-traffic'))$('hub-traffic').hidden=false;
     if($('hub-backups')){
-     renderBackups($('hub-backups'),fresh.backups);
      $('hub-backups').hidden=false;
+     $('hub-backups').reloadBackups?.();
     }
     flash('管理授权已更新，请再次确认刚才的操作。');
    }else show('admin');
@@ -130,7 +131,7 @@ async function update(force=false,authArea=''){
    const panel=$('hub-backups');
    const result=await api('admin');
    if(member===active && panel.isConnected){
-    renderBackups(panel,result.backups);renderConstruction($('hub-construction'),result);
+    renderConstruction($('hub-construction'),result);
    }
    if(member===active && panel.isConnected && result.traffic && $('hub-traffic') &&
       !$('hub-traffic').querySelector('details[open]'))renderTraffic($('hub-traffic'),result.traffic);
@@ -426,7 +427,7 @@ function status(){
 function renewAdmin(){
  if($('hub-routes'))$('hub-routes').hidden=true;
  if($('hub-traffic'))$('hub-traffic').hidden=true;
- if($('hub-backups'))$('hub-backups').hidden=true;
+ if($('hub-backups')){$('hub-backups').hidden=true;$('hub-backups').pauseBackups?.();}
  if($('hub-construction'))$('hub-construction').hidden=true;
  if($('hub-reauth'))return;
  const action=el('button','h-main','重新授权');
@@ -437,33 +438,138 @@ function renewAdmin(){
  if(view.querySelector('.h-section'))view.append(panel);
  else view.replaceChildren(panel);
 }
-function renderBackups(panel,report){
- const backups=report.records||[],recent=backups[0];
- const label={failed:'上次备份失败，系统会自动重试。',running:'正在备份并校验，请稍候。',waiting:'备份已排队，状态会自动刷新。',
-  ready:'最近一次备份已通过校验。',
-  deferred:'等待连续无人 60 秒，最迟 '+stamp(report.deadline)+' 执行。'};
- if(report.state==='running'||report.state==='waiting'||report.requested>report.completed)delete panel.dataset.sent;
- const pending=Date.now()-Number(panel.dataset.sent)<25000;
- const busy=pending||report.state==='running'||report.state==='waiting'||report.requested>report.completed;
- const start=button('手动备份',async()=>{
-  panel.dataset.sent=Date.now();
-  try{await api('backup',{});}
-  catch(e){delete panel.dataset.sent;throw e;}
-  if(panel.isConnected)renderBackups(panel,{...report,state:'submitted'});
- },'h-main');
- start.disabled=busy||report.state==='submitted';
- const policy=report.keep&&report.budget?'最多 '+report.keep+' 份，合计上限 '+bytes(report.budget)+'。':'';
- const opened=panel.querySelector('details')?.open;
- const duration=ms=>ms===0?'停服备份':('强制存档 '+value(ms/1000,2)+' 秒');
- const details=el('details','',el('summary','','查看已校验的备份 · '+backups.length),
-  ...backups.map(x=>line(stamp(x.at),value(x.size/1048576)+' MiB',Number.isFinite(x.flushMs)?duration(x.flushMs):null)));
- details.open=!!opened;
- const ms=report.flushMs??recent?.flushMs;
- const warning=ms>=2000?b('存档耗时较长，期间全服会出现卡顿。'):null;
- panel.replaceChildren(line(el('h3','','整服备份'),start),b('最近备份 '+stamp(recent?.at)),
-  hint(pending||report.state==='submitted'?label.waiting:label[report.state]||'等待状态'),
-  hint('每 6 小时自动备份，优先等空服，最多延后 2 小时。'+policy+'已用 '+bytes(backups.reduce((s,x)=>s+x.size,0))+'。'),
-  ...(Number.isFinite(ms)?[line(duration(ms),warning)]:[]),details);
+const backupTime=t=>t?new Date(t*1000+8*3600000).toISOString().slice(0,19).replace('T',' '):'—';
+const jobLabels={queued:'已排队',verifying:'正在校验并解密备份',extracting:'正在解包并检查世界',
+ countdown:'已发游戏公告，等待停服',saving:'正在保存当前世界',stopping:'正在安全停服',
+ switching:'正在切换并复核文件',starting:'正在启动游戏服',done:'回档完成，游戏服已就绪',
+ failed:'回档失败，未切换存档',expired:'请求已过期，未执行回档',reverted:'切换失败，已重新启动原世界',
+ inspect:'未确认恢复结果，请检查服务端状态，勿重复提交'};
+function mountBackups(panel,initial){
+ let seq=0,next,posted=false,report,revision,localStart=0,offset=0,modal;
+ const start=el('button','h-main','手动备份');start.type='button';start.onclick=()=>submit('backup',{});
+ const retry=button('刷新状态',()=>refresh());
+ const sync=hint('正在读取备份状态…'),summary=div('bk-status'),history=el('details','bk-history');
+ const title=el('summary'),list=div('bk-list'),activity=div('bk-activity'),note=hint('');
+ history.append(title,list);
+ activity.setAttribute('role','status');sync.setAttribute('aria-live','polite');
+ panel.replaceChildren(line(el('h3','','整服备份'),row(start,retry)),activity,summary,history,sync,note);
+ const valid=()=>panel.isConnected&&!panel.hidden&&tab==='admin'&&!!member&&!$('hub-reauth');
+ const busy=()=>posted||!report||report.restoring||['waiting','running'].includes(report.state);
+ function schedule(ms){
+  clearTimeout(next);
+  if(valid()&&!document.hidden)next=setTimeout(refresh,ms);
+ }
+ function close(){
+  if(modal){modal.close();modal.remove();modal=null;}
+ }
+ function controls(){
+  start.disabled=busy()||!report.fresh;
+  for(const x of list.querySelectorAll('button'))x.disabled=busy()||!report.canRestore;
+ }
+ function choose(snap){
+  if(!valid()||busy()||!report.canRestore)return;
+  close();
+  const field=input('输入“回档”确认','text',2);
+  const cancel=button('取消',close);
+  const confirm=button('确认回档',async()=>{
+   if(!valid()||field.value!=='回档'||busy()||!report.canRestore)return;
+   close();
+   await submit('restore',{snapshot:snap.snapshot,at:snap.at,confirm:'回档 '+snap.snapshot});
+  },'h-danger');
+  confirm.disabled=true;
+  field.oninput=()=>{confirm.disabled=field.value!=='回档';};
+  const name=el('h3','','确认回档到这份备份？');name.id='bk-confirm-title';
+  modal=el('dialog','bk-confirm',name,b('开始备份 · '+backupTime(snap.started)+' 中国标准时间'),
+   hint('备份编号 '+snap.snapshot),hint('主世界、下界、末地及所有玩家的背包、位置和进度会一起回退。权限、设备绑定和服务配置保留。'),
+   hint('校验通过后发公告，倒计时 60 秒再停服。切换前会保留原世界。提交后关闭网页不会取消任务。'),
+   el('label','','请输入“回档”确认',field),row(cancel,confirm));
+  modal.setAttribute('aria-labelledby',name.id);
+  modal.oncancel=e=>{e.preventDefault();close();};
+  panel.append(modal);modal.showModal();field.focus();
+ }
+ function display(){
+  if(!report)return;
+  const job=report.restore||{},now=Math.floor((Date.now()+offset)/1000);
+  const blocks=[];
+  if(posted)blocks.push(b('正在提交，请勿重复操作…'));
+  if(report.restoring){
+   const seconds=job.step==='countdown'?' · '+Math.max(0,job.deadline-now)+' 秒':'';
+   blocks.push(b('回档 · '+(jobLabels[job.step]||'等待状态')+seconds),
+    hint((job.savedAt?'目标存档 ':'备份开始 ')+backupTime(job.savedAt||job.started)));
+   if(now-job.updated>210)blocks.push(hint('任务状态长时间未更新，请核实服务端情况。'));
+  }else if(report.state==='running'||report.state==='waiting'){
+   const elapsed=Math.max(0,now-(report.runningSince||localStart||now));
+   blocks.push(b((report.state==='waiting'?'备份已排队':Number.isFinite(report.flushMs)?'已存档，正在打包与校验':'正在保存世界')+' · '+elapsed+' 秒'),
+    hint('校验通过后，下面的最近备份和列表会自动更新。'));
+  }else{
+   if(report.state==='failed')blocks.push(b('上次备份失败，预计 '+backupTime(report.retryAt)+' 重试。'));
+   if(report.state==='deferred')blocks.push(hint('自动备份正在等待空服，最迟 '+backupTime(report.deadline)+' 执行。'));
+   if(job.step)blocks.push(hint('上次回档 · '+(jobLabels[job.step]||job.step)+' · '+backupTime(job.updated)));
+   if(report.fresh&&report.state==='ready'&&report.records?.length)blocks.push(b('最近一次备份已通过校验。'));
+  }
+  if(!report.fresh&&!report.restoring&&report.state!=='running')blocks.push(hint('备份服务状态已过期，正在重新核对。'));
+  if(busy())blocks.push(el('progress','bk-progress'));
+  activity.replaceChildren(...blocks);
+ }
+ function draw(data){
+  report=data;offset=(data.checked||Date.now()/1000)*1000-Date.now();
+  if(!busy())localStart=0;
+  if(data.state==='waiting'&&!localStart&&data.requested)localStart=Math.floor(data.requested/1000);
+  const records=data.records||[],last=records[0];
+  if(!data.canRestore)close();
+  const key=JSON.stringify(records);
+  if(key!==revision){
+   close();revision=key;
+   summary.replaceChildren(b(last?'最近备份 · '+backupTime(last.started||last.at):'暂无已校验的备份'),
+    last?hint('校验完成 '+backupTime(last.at)+' · '+bytes(last.size)+(Number.isFinite(last.flushMs)?' · 强制存档 '+value(last.flushMs/1000,2)+' 秒':'')):'',
+    hint('每 6 小时自动备份，优先等空服，最多延后 2 小时。最多 '+data.keep+' 份，已用 '+bytes(records.reduce((s,x)=>s+x.size,0))+' / '+bytes(data.budget)+'。'));
+   title.textContent='查看备份与回档 · '+records.length+' 份';
+   list.replaceChildren(hint('按备份开始时间排列，均为中国标准时间。完成校验的时间会晚于存档时间。'),
+    ...records.map(snap=>line(div('bk-meta',b(backupTime(snap.started||snap.at)),hint(bytes(snap.size)+' · 校验完成 '+backupTime(snap.at))),
+     button('回档到此处',()=>choose(snap),'h-danger'))));
+  }
+  sync.textContent='状态更新于 '+backupTime(data.checked)+' · 中国标准时间';
+  note.textContent=data.fresh&&!data.canRestore&&!busy()?'暂不可回档，请检查游戏服、待执行的维护和备份任务。':'';
+  display();controls();schedule(busy()?2400:12000);
+ }
+ function error(e){
+  if(!valid())return;
+  sync.textContent='状态未更新 · '+e.message+'  正在重试，显示的是上次数据。';
+  start.disabled=true;for(const x of list.querySelectorAll('button'))x.disabled=true;
+  close();schedule(4000);
+ }
+ async function refresh(){
+  if(!valid()||posted)return;
+  const n=++seq;clearTimeout(next);
+  try{
+   const data=await api('backups');
+   if(n===seq&&valid())draw(data);
+  }catch(e){if(n===seq)error(e);}
+ }
+ async function submit(op,body){
+  if(busy()||!valid())return;
+  clearTimeout(next);++seq;posted=true;localStart=Math.floor((Date.now()+offset)/1000);
+  controls();display();
+  try{
+   const result=await api(op,body);posted=false;
+   if(!valid())return;
+   if(result.records)draw(result);else await refresh();
+  }catch(e){
+   posted=false;
+   if(valid()){
+    activity.replaceChildren(b('提交结果待核对 · '+e.message));
+    schedule(900);
+   }
+  }
+ }
+ function visible(){if(!document.hidden)refresh();}
+ const clock=setInterval(()=>{if(valid()&&!document.hidden&&report&&(report.restoring||busy()))display();},1000);
+ document.addEventListener('visibilitychange',visible);
+ panel.reloadBackups=()=>{++seq;refresh();};
+ panel.pauseBackups=()=>{++seq;clearTimeout(next);close();};
+ panel.disposeBackups=()=>{panel.pauseBackups();clearInterval(clock);document.removeEventListener('visibilitychange',visible);};
+ draw(initial);
+ refresh();
 }
 const traceColors=['#a7e59a','#ffbc74','#78d9ff','#f3a0c8','#c7b3ff','#ff8585','#7be4d3'];
 const traceReasons={initial:'首次选线',lost:'原线路断开',slow:'延迟升高',ack:'确认停滞',better:'择优切换',quota:'平台已停用'};
@@ -878,8 +984,8 @@ async function admin(){
       if(confirm(a.maintenance?'取消排队中的重启？':'连续无人 60 秒后先备份，再确认无人并重启，确定安排？'))return save(a.maintenance?'cancel':'schedule',{},a.maintenance?'已取消':'已预约无人重启');
     })),
     hint('正常手动停服会保持关闭。异常退出时守护器会在 10 分钟内最多尝试 3 次。')));
-  const archives=div('h-section');archives.id='hub-backups';archives.setAttribute('aria-live','polite');
-  renderBackups(archives,a.backups);view.append(archives);
+  const archives=div('h-section');archives.id='hub-backups';
+  view.append(archives);mountBackups(archives,a.backups);
   if(a.construction){
    const area=div('h-section');area.id='hub-construction';view.append(area);
    renderConstruction(area,a);
@@ -889,6 +995,7 @@ async function admin(){
    renderTraffic(meter,a.traffic);view.append(meter);
   }
   view.append(routePanel(a));
+  const clearRoutes=clean;clean=()=>{archives.disposeBackups();clearRoutes();};
   const codes=el('details','',el('summary','','未使用的邀请码 · '+a.codes.length));
   for(const key of a.codes)codes.append(line('编号 '+key,button('撤销',async()=>{
    if(confirm('确认撤销此未使用的邀请码？'))await save('revoke',{key},'已撤销');},'h-danger')));

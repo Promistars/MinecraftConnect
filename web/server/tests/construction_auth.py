@@ -97,6 +97,42 @@ async def run(src, temp):
         assert not community.administration()['construction']['fresh']
         after=await toggle(enabled=False,revision=both['revision'])
         assert [p['name'] for p in after['players'] if p['enabled']]==[names[1]]
+        # Restore controls are separate from the expensive dashboard reads.
+        snapshot='mc-20261220T123456Z'
+        report=dict(state='ready',updated=int(time.time()),records=[dict(snapshot=snapshot,at=100,started=80,size=500)],
+                    completed=0,requested=0,restoreEnabled=True)
+        community.write(community.RECOVERY,report)
+        community.write(community.STATE/'keeper.json',dict(ready=True,pid=4321))
+        async def restore(status,who=owner,headers=browser,**updates):
+            body=dict(snapshot=snapshot,at=100,confirm='回档 '+snapshot)
+            r=await client.post('/mc?hub=restore',json={**body,**updates},headers=headers,cookies=who)
+            assert r.status==status,(r.status,await r.text())
+            return r
+        for cookie,status in [({},401),(normal,403),(session(1,40000),403),(owner,200)]:
+            r=await client.get('/mc?hub=backups',cookies=cookie)
+            assert r.status==status
+            if status==200:assert (await r.json())['canRestore'] and 'no-store' in r.headers['Cache-Control']
+            else:await restore(status,cookie)
+        await restore(403,headers={**browser,'Origin':'https://example.org'})
+        await restore(400,headers={'Origin':a.ORIGIN})
+        await restore(400,snapshot='../world')
+        await restore(400,confirm='')
+        await restore(400,command='stop')
+        await restore(409,at=99)
+        community.write(community.RECOVERY,{**report,'state':'running'})
+        await restore(409)
+        community.write(community.RECOVERY,report)
+        assert not (community.STATE/'restore.pending').exists()
+        assert (await (await restore(200)).json())['restoring']
+        await restore(409)
+        assert (await client.post('/mc?hub=backup',json={},headers=browser,cookies=owner)).status==409
+        assert (await client.post('/mc?hub=schedule',json={},headers=browser,cookies=owner)).status==409
+        (community.STATE/'restore.pending').unlink()
+        community.write(community.STATE/'restore.json',dict(step='done'))
+        r=await client.post('/mc?hub=backup',json={},headers=browser,cookies=owner)
+        assert (await r.json())['state']=='waiting'
+        await restore(409)
+        print('PASS owner-only backups and restore, stale target, CSRF, duplicate and concurrent jobs')
         print('PASS auth, expiration, origin, whitelist, stale version, multiple players, receipt, stale pid, disable')
 
 if __name__=='__main__':

@@ -254,6 +254,46 @@ def set_construction(name,enabled,revision=None):
         write(STATE/'construction.json',dict(revision=secrets.token_hex(8),players=sorted(ids)))
 
 
+def backup_view():
+    report=read(RECOVERY)
+    job=read(STATE/'restore.json')
+    now=int(time.time())
+    active=bool(job) and job.get('step') not in ('done','failed','reverted')
+    if job.get('step')=='queued' and now-job['created']>120:
+        job=dict(job,step='expired')
+        active=False
+    fresh=0<=now-report.get('updated',0)<45
+    pending=STATE/'backup.request'
+    stamp=pending.stat().st_mtime_ns//1000000 if pending.is_file() else 0
+    if stamp>report.get('requested',0) and report.get('state')!='running':
+        report.update(requested=stamp,state='waiting')
+    guard=read(STATE/'keeper.json')
+    report.update(checked=now,restore=job,restoring=active,fresh=fresh,
+                  canRestore=bool(fresh and report.get('restoreEnabled') and not active
+                      and report.get('state') in ('ready','deferred') and guard.get('ready')
+                      and guard.get('pid') and not any((STATE/n).exists() for n in
+                      ('maintenance.json','maintenance.cancel','manual-stop','roles.pending'))))
+    return report
+
+
+def queue_restore(body):
+    require(set(body)=={'snapshot','confirm','at'} and type(body['at']) is int)
+    tag=body['snapshot']
+    require(isinstance(tag,str) and re.fullmatch('mc-[0-9]{8}T[0-9]{6}Z',tag)
+            and body['confirm']=='回档 '+tag,'请核对回档确认内容。')
+    report=backup_view()
+    if not report['canRestore']:raise web.HTTPConflict(text='服务忙或备份状态过期，请刷新后核对。')
+    record=next((p for p in report['records'] if p['snapshot']==tag and p['at']==body['at']),None)
+    if record is None:raise web.HTTPConflict(text='备份列表已变化，请重新选择。')
+    guard=read(STATE/'keeper.json')
+    now=int(time.time())
+    job=dict(id=secrets.token_hex(12),step='queued',created=now,updated=now,
+             snapshot=tag,pid=guard['pid'],size=record['size'],started=record['started'])
+    write(STATE/'restore.json',job)
+    write(STATE/'restore.pending',b'1')
+    return backup_view()
+
+
 def administration():
     allow=entries('whitelist.json')
     ops=entries('ops.json')
@@ -263,7 +303,7 @@ def administration():
                 for n,t in db.execute('SELECT name,token FROM invites WHERE active=1 ORDER BY name')]
         codes=[r[0][:16] for r in db.execute('SELECT code FROM invites WHERE name IS NULL AND active=0 ORDER BY rowid DESC')]
     guard=read(STATE/'keeper.json')
-    return dict(people=people,construction=construction_status(people,guard),codes=codes,backups=read(RECOVERY),console=console_summary(),
+    return dict(people=people,construction=construction_status(people,guard),codes=codes,backups=backup_view(),console=console_summary(),
                 routePlayers=route_history.recent_players(),traffic=route_history.traffic(),
                 maintenance=(STATE/'maintenance.json').exists(),events=guard.get('events',[]),starts=guard.get('starts',[]))
 
@@ -327,6 +367,10 @@ async def role(name,change):
 
 
 async def admin(op,body):
+    if op in ('backup','restore','schedule','role') and backup_view()['restoring']:
+        raise web.HTTPConflict(text='回档正在进行，请等待本次任务结束。')
+    if op=='restore':
+        return queue_restore(body)
     if op in ('issue','revoke'):
         with closing(sqlite3.connect(HOME/'invites.sqlite3',timeout=1)) as db,db:
             if op=='issue':
@@ -345,7 +389,10 @@ async def admin(op,body):
         await role(text(body.get('name'),16),body.get('change'))
     elif op=='backup':
         require(time.time()-last_action.get('backup',0)>30,'备份已提交，请稍候。')
+        if backup_view().get('state') in ('running','waiting'):
+            raise web.HTTPConflict(text='已有备份任务，请勿重复提交。')
         request_backup();last_action['backup']=time.time()
+        return backup_view()
     elif op=='schedule':
         (STATE/'maintenance.cancel').unlink(missing_ok=True)
         write(STATE/'maintenance.json',dict(at=int(time.time())))
@@ -369,11 +416,15 @@ async def handle(request):
         return web.FileResponse(WEB/('community.'+op),headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
     if not get and request.headers.get('Origin')!=auth.ORIGIN:raise web.HTTPForbidden()
     if request.headers.get('Sec-Fetch-Site')=='cross-site':raise web.HTTPForbidden()
-    who=identity(request,op in ('admin','traffic','routes','issue','revoke','role','construction','backup','schedule','cancel','notice'))
+    who=identity(request,op in ('admin','backups','traffic','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
     if get:
         if op=='state':
             state=await asyncio.to_thread(public_state)
             return auth.reply(dict(state,me=who,admin=who==OWNER))
+        if op=='backups':
+            report=await asyncio.to_thread(backup_view)
+            identity(request,True)
+            return auth.reply(report)
         if op=='admin':return auth.reply(await asyncio.to_thread(administration))
         if op=='skin':
             who=request.query.get('who')
@@ -412,7 +463,7 @@ async def handle(request):
         result=await asyncio.to_thread(player_routes,body)
         identity(request,True)
         return auth.reply(result)
-    if op in ('issue','revoke','role','construction','backup','schedule','cancel','notice'):
+    if op in ('issue','revoke','role','construction','backup','restore','schedule','cancel','notice'):
         async with admin_lock:
             identity(request,True)
             return auth.reply(await admin(op,body))
