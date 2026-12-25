@@ -65,7 +65,11 @@ partial class MinecraftConnect
             req.Timeout=deadline;req.ReadWriteTimeout=deadline;req.AllowAutoRedirect=false;
             req.UserAgent="FriendsMC-MinecraftConnect/"+Build;
             if(authorization!=null){
-                if(!url.StartsWith(MirrorPrefix,StringComparison.Ordinal))throw new InvalidOperationException();
+                bool trusted=url.StartsWith(MirrorPrefix,StringComparison.Ordinal);
+#if STANDALONE
+                trusted=trusted||ExtraUrl(url);
+#endif
+                if(!trusted)throw new InvalidOperationException();
                 req.Headers[HttpRequestHeader.Authorization]="Bearer "+authorization;
             }
             using(var timeout=new CancellationTokenSource(deadline))

@@ -206,7 +206,7 @@ partial class MinecraftConnect {
             }
             var args=new[]{"-Xmx"+memory+"m","-XX:StackShadowPages=32","--enable-native-access=ALL-UNNAMED","--add-exports","java.base/jdk.internal.misc=ALL-UNNAMED",
                 "-XX:+UnlockDiagnosticVMOptions","-XX:-UseBASE64Intrinsics","-DFabricMcEmu= net.minecraft.client.main.Main ",
-                "-Dfabric.addMods="+LayerBridge(),
+                "-Dfabric.addMods="+String.Join(Path.PathSeparator.ToString(),new[]{LayerBridge()}.Concat(ExtraJars)),
                 "-cp",cp,"net.fabricmc.loader.impl.launch.knot.KnotClient","--username",player,"--version","26.4",
                 "--gameDir",Game,"--assetsDir",assetsDir,"--assetIndex","36","--uuid",uuid,
                 "--accessToken","0","--offlineDeveloperMode","--versionType","release","--quickPlayMultiplayer",address};

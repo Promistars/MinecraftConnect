@@ -28,7 +28,7 @@ partial class MinecraftConnect {
         public static string[][] ListMods(string game){
             var catalog=LocalCatalog();
             var plan=InspectMods(catalog,Path.Combine(game,"mods"));
-            return catalog.Items.Select(m=>new[]{m.Name,plan.Installed.Contains(m.Id)?"已安装":plan.Disabled.Contains(m.Id)?"已禁用":"待补装"}).ToArray();
+            return catalog.Items.Select(m=>new[]{m.Name,plan.Installed.Contains(m.Id)?"已安装":plan.Disabled.Contains(m.Id)?"已禁用":"待补装"}).Concat(ExtraRows(game)).ToArray();
         }
         public static void CheckGame(string dir){if(Directory.Exists(dir))CheckWritableInstance(dir);}
         // .NET Framework can block inside a proxy CONNECT even after Abort().
@@ -130,7 +130,8 @@ partial class MinecraftConnect {
             string path=Path.Combine(game,cfg);
             Install.CheckPath(Path.GetDirectoryName(path));
             if(!File.Exists(path))Atomic(path,Utf.GetBytes("teleportationEnabled:false\n"),false);
-            update("模组校验完成",1,1);
+            SyncExtras(setup,update,ct);
+            update("模组与材质包校验完成",1,1);
         }
         public static void SaveSettings(string path,string value){Atomic(path,Utf.GetBytes(value),true);}
     }
@@ -311,7 +312,7 @@ partial class MinecraftConnect {
                 var entries=await Task.Run(()=>Pcl.ListMods(dir));
                 if(dir!=Instance||exit)return;
                 var list=Get<StackPanel>("ModList");list.Children.Clear();
-                Label("ModNote").Text=Pcl.Revision+"   ·   启动时核对签名与文件，仅补装缺少的模组";
+                Label("ModNote").Text=Pcl.Revision+"   ·   附加资源随服主发布同步，材质包需游戏内启用";
                 foreach(var item in entries){
                     var row=new DockPanel{Margin=new Thickness(0,0,0,3),Background=new SolidColorBrush(Color.FromRgb(28,39,57))};
                     var tag=new TextBlock{Text=item[1],Margin=new Thickness(15,10,18,10),Foreground=item[1]=="已安装"?Brushes.Aquamarine:Brushes.PeachPuff};
