@@ -304,7 +304,7 @@ def administration():
         codes=[r[0][:16] for r in db.execute('SELECT code FROM invites WHERE name IS NULL AND active=0 ORDER BY rowid DESC')]
     guard=read(STATE/'keeper.json')
     return dict(people=people,construction=construction_status(people,guard),codes=codes,backups=backup_view(),console=console_summary(),
-                routePlayers=route_history.recent_players(),traffic=route_history.traffic(),
+                routePlayers=route_history.recent_players(),traffic=traffic_view(),
                 maintenance=(STATE/'maintenance.json').exists(),events=guard.get('events',[]),starts=guard.get('starts',[]))
 
 
@@ -409,6 +409,61 @@ async def admin(op,body):
     return dict(ok=True)
 
 
+# Manual reads use the very same provider whitelist, credentials and file lock as the timer.
+# The browser cannot provide endpoints or authorization, or start a check-in.
+manual_poll=None
+manual_status={}
+POLL_COOLDOWN=60
+
+
+def traffic_view():
+    data=route_history.traffic()
+    data['manualSync']=manual_status.copy()
+    return data
+
+
+def poll_balances():
+    import relay_worker as worker
+    results={}
+    with worker.lock():
+        for provider in worker.URLS:
+            pool=worker.meter.PLATFORMS[provider]
+            try:
+                results[pool]=bool(worker.refresh(provider))
+            except Exception:
+                results[pool]=False
+    return results
+
+
+async def finish_poll(started):
+    global manual_status
+    try:
+        results=await asyncio.to_thread(poll_balances)
+    except Exception:
+        results={}
+    manual_status=dict(started=started,finished=int(time.time()),results=results,
+                       retryAt=started+POLL_COOLDOWN)
+
+
+async def synchronize(request,body):
+    global manual_poll,manual_status
+    require(body=={})
+    identity(request,True)
+    now=int(time.time())
+    # No await between checking the previous task and registering this one.
+    if manual_poll is not None and not manual_poll.done():
+        raise web.HTTPConflict(text='正在查询平台余额，请稍候。')
+    wait=manual_status.get('retryAt',0)-now
+    if wait>0:
+        raise web.HTTPTooManyRequests(headers={'Retry-After':str(wait)},text=f'请在 {wait} 秒后再同步。')
+    manual_status=dict(started=now,retryAt=now+POLL_COOLDOWN)
+    manual_poll=asyncio.create_task(finish_poll(now))
+    await asyncio.shield(manual_poll)
+    data=await asyncio.to_thread(traffic_view)
+    identity(request,True)
+    return auth.reply(data)
+
+
 async def handle(request):
     op=request.query['hub']
     get=request.method in ('GET','HEAD')
@@ -416,7 +471,7 @@ async def handle(request):
         return web.FileResponse(WEB/('community.'+op),headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
     if not get and request.headers.get('Origin')!=auth.ORIGIN:raise web.HTTPForbidden()
     if request.headers.get('Sec-Fetch-Site')=='cross-site':raise web.HTTPForbidden()
-    who=identity(request,op in ('admin','backups','traffic','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
+    who=identity(request,op in ('admin','backups','traffic','traffic-sync','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
     if get:
         if op=='state':
             state=await asyncio.to_thread(public_state)
@@ -453,12 +508,13 @@ async def handle(request):
         try:body=json.loads(raw)
         except (ValueError,UnicodeError):raise web.HTTPBadRequest()
         require(isinstance(body,dict))
+    if op=='traffic-sync':return await synchronize(request,body)
     if op=='traffic':
         async with admin_lock:
             identity(request,True)
             try:await asyncio.to_thread(route_history.set_meter,body)
             except ValueError:raise web.HTTPBadRequest(text='请核对平台和余额。')
-            return auth.reply(await asyncio.to_thread(route_history.traffic))
+            return auth.reply(await asyncio.to_thread(traffic_view))
     if op=='routes':
         result=await asyncio.to_thread(player_routes,body)
         identity(request,True)

@@ -20,7 +20,7 @@ from aiohttp.test_utils import TestClient, TestServer
 async def run(src, temp):
     root = temp / 'mc-web'
     root.mkdir()
-    for name in ('closet.py', 'community.py', 'p2p_probe.py', 'signed_skins.py', 'mc_web.py','route_history.py'):
+    for name in ('closet.py', 'community.py', 'p2p_probe.py', 'signed_skins.py', 'mc_web.py','route_history.py','relay_meter.py','relay_worker.py'):
         shutil.copyfile(src / name, root / name)
     shutil.copytree(src / 'defaults', root / 'defaults')
     sys.path.insert(0, str(root))
@@ -132,6 +132,40 @@ async def run(src, temp):
         r=await client.post('/mc?hub=backup',json={},headers=browser,cookies=owner)
         assert (await r.json())['state']=='waiting'
         await restore(409)
+        from unittest.mock import patch
+        import relay_worker as worker
+        assert worker.meter.history is history
+        calls=[]
+        def fake(provider,key):
+            calls.append(provider)
+            time.sleep(.075)
+            if provider=='sakura':raise PermissionError()
+            return ('manual' if provider=='openfrp' else 'already','1024B',key)
+        async def poll(cookie,headers=browser,body=None):
+            return await client.post('/mc?hub=traffic-sync',json={} if body is None else body,headers=headers,cookies=cookie)
+        with patch.object(worker,'credential',lambda x:'test'),patch.object(worker,'query',fake):
+            assert (await poll({})).status==401
+            assert (await poll(normal)).status==403
+            assert (await poll(session(1,40000))).status==403
+            assert (await poll(owner,headers={**browser,'Origin':'https://example.org'})).status==403
+            assert (await poll(owner,headers={'Origin':a.ORIGIN})).status==400
+            assert (await poll(owner,body={'provider':'me'})).status==400
+            assert (await client.get('/mc?hub=traffic-sync',cookies=owner)).status==404
+            assert not calls
+            first=asyncio.create_task(poll(owner))
+            for _ in range(100):
+                if calls:break
+                await asyncio.sleep(.005)
+            assert (await poll(owner)).status==409
+            r=await first
+            assert r.status==200
+            result=await r.json()
+            assert calls==list(worker.URLS)
+            assert result['manualSync']['results']=={name:key!='sakura' for key,name in worker.meter.PLATFORMS.items()}
+            assert result['pools']==(await (await client.get('/mc?hub=admin',cookies=owner)).json())['traffic']['pools']
+            assert (await poll(owner)).status==429
+            assert len(calls)==3
+        print('PASS owner manual poll, cooldown, concurrency, partial failure and CSRF')
         print('PASS owner-only backups and restore, stale target, CSRF, duplicate and concurrent jobs')
         print('PASS auth, expiration, origin, whitelist, stale version, multiple players, receipt, stale pid, disable')
 

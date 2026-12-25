@@ -49,6 +49,7 @@ async function api(op,body){
  const opts={cache:'no-store',credentials:'same-origin'};
  if(['admin','restore','backups','backup'].includes(op))opts.signal=AbortSignal.timeout(15000);
  if(op==='state')opts.signal=AbortSignal.timeout(10000);
+ if(op==='traffic-sync')opts.signal=AbortSignal.timeout(60000);
  if(op==='routes')opts.signal=AbortSignal.timeout(20000);
  if(body!==undefined)Object.assign(opts,{method:'POST',headers:{'X-FriendsMC-Action':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
  const r=await fetch(url(op),opts);
@@ -118,7 +119,10 @@ async function update(force=false,authArea=''){
      renderConstruction($('hub-construction'),fresh);$('hub-construction').hidden=false;
     }
     if($('hub-routes'))$('hub-routes').hidden=false;
-    if($('hub-traffic'))$('hub-traffic').hidden=false;
+    if($('hub-traffic')){
+     const meter=$('hub-traffic');meter.hidden=false;
+     meter.paintMeter(fresh.traffic,meter.revision);
+    }
     if($('hub-backups')){
      $('hub-backups').hidden=false;
      $('hub-backups').reloadBackups?.();
@@ -128,13 +132,12 @@ async function update(force=false,authArea=''){
   }
   else if(tab==='world')drawmap();
   else if(tab==='admin' && $('hub-backups') && !$('hub-reauth')){
-   const panel=$('hub-backups');
+   const panel=$('hub-backups'),meter=$('hub-traffic'),rev=meter?.revision;
    const result=await api('admin');
    if(member===active && panel.isConnected){
     renderConstruction($('hub-construction'),result);
    }
-   if(member===active && panel.isConnected && result.traffic && $('hub-traffic') &&
-      !$('hub-traffic').querySelector('details[open]'))renderTraffic($('hub-traffic'),result.traffic);
+   if(member===active && panel.isConnected)meter?.paintMeter(result.traffic,rev);
   }
  }catch(e){
   if(member===active&&tab!=='admin'&&state)$('online-count').textContent='在线名单暂未更新';
@@ -789,7 +792,7 @@ function bytes(n){
  return (n/1024**i).toFixed(i?2:0)+' '+['B','KiB','MiB','GiB','TiB'][i];
 }
 function dailyTraffic(panel,data){
- const {daily,days}=data;
+ let {daily,days}=data;
  const pick=(key,title,options)=>{
    const prev=panel.querySelector('.meter-'+key)?.value;
    const control=select(options,prev&&Object.hasOwn(options,prev)?prev:'',draw);
@@ -857,24 +860,87 @@ function dailyTraffic(panel,data){
    table.append(body);detail.replaceChildren(table);
  }
  draw();
- return div('meter-daily',el('h3','','每日用量与节省'),hint('中国标准时间 · 最近 7 天 · 可同时筛选玩家和线路'),
+ const section=div('meter-daily',el('h3','','每日用量与节省'),hint('中国标准时间 · 最近 7 天 · 可同时筛选玩家和线路'),
    div('meter-filters',day,player,route),
    div('mw-key',el('span','','实际收发'),el('span','','已节省'),hint('点击日期查看明细')),
    chart,summary,detail,
    hint('只统计首次成功交付的缓存复用与压缩差额。节省率 = 已节省 ÷（可统计的实际收发 + 已节省）。降低视距、挂机和减少探测省下的数据无法直接测量，不计入。'));
+ const refreshOptions=(control,values)=>{
+   const entries=Object.entries(values),prev=control.value;
+   if(entries.length===control.length&&entries.every(([k,v],i)=>control[i].value===k&&control[i].text===v))return;
+   control.replaceChildren(...entries.map(([k,v])=>new Option(v,k)));
+   control.value=Object.hasOwn(values,prev)?prev:'';
+ };
+ section.refreshData=next=>{
+   ({daily,days}=next);
+   refreshOptions(player,choices('player','全部玩家'));
+   refreshOptions(route,choices('route','全部线路'));
+   refreshOptions(day,Object.fromEntries(days.map((d,i)=>[i?d:'',i?d:'今天 · '+d.slice(5)])));
+   draw();
+ };
+ return section;
 }
-function renderTraffic(panel,data){
+function mountTraffic(panel,initial){
+ let busy=false,cooldown=0,running=false,timer;
+ const cards=new Map(),grid=div('meter-grid'),timeLine=hint(''),result=hint('');
+ const lists=div('meter-usage'),daily=div('meter-history');
+ const sync=el('button','h-main','立即同步');
+ sync.type='button';sync.id='meter-sync';
+ result.setAttribute('role','status');
+ function countdown(){
+   clearTimeout(timer);
+   const left=Math.ceil((cooldown-Date.now())/1000);
+   sync.disabled=busy||running||left>0;
+   sync.textContent=busy||running?'同步中…':left>0?'立即同步（'+left+'s）':'立即同步';
+   if(left>0)timer=setTimeout(()=>{if(panel.isConnected)countdown();},1000);
+ }
+ panel.disposeMeter=()=>clearTimeout(timer);
+ panel.revision=0;
+ panel.replaceChildren(line(el('h3','','流量看板'),sync),timeLine,result,grid,
+   hint('每 30 分钟自动查余额。官网签到到账后可立即同步，每 60 秒一次。OpenFrp 只返回普通流量余额。'),
+   daily,lists,
+   hint('仅统计 1.9.3.0 起已上报的联机帧，含热备副本。短连接、未上报部分、握手与加密开销未计入。估算余额按校准值减去上报量，实际扣费以平台为准。'),
+   hint('低于 1 GiB 降低优先级，低于 256 MiB 尽量保留。估算耗尽仍可救急。停用后不再新选，现有主线等其他线路就绪再切换。'));
+ const valid=()=>panel.isConnected&&tab==='admin'&&!$('hub-reauth');
+ async function send(op,body){
+   if(!valid())return;
+   if(busy||running){flash('正在更新流量，请稍后再操作。');return;}
+   const manual=op==='traffic-sync';
+   busy=true;panel.revision++;
+   if(manual)result.textContent='正在向三家平台查询余额…';
+   countdown();
+   try{
+     const data=await api(op,body);
+     if(!valid())return;
+     paint(data);
+     if(!manual)flash('流量设置已保存，联机工具每 30 秒检查一次。');
+   }catch(e){
+     if(valid())result.textContent=e.name==='TimeoutError'?'查询超时，稍后将自动核对结果。':e.message;
+   }finally{busy=false;panel.revision++;countdown();}
+ }
+ sync.onclick=()=>{if(!sync.disabled)send('traffic-sync',{});};
+ const update=body=>send('traffic',body);
+ panel.paintMeter=(data,revision)=>{
+   if(valid()&&!busy&&data&&revision===panel.revision)paint(data);
+ };
+ function paint(data){
+ const job=data.manualSync;
+ running=Boolean(job?.started&&!job.finished);
+ cooldown=Date.now()+Math.max(0,(job?.retryAt||0)-data.at)*1000;
+ countdown();
+ timeLine.textContent='中国标准时间 · '+stamp(data.at)+' 更新 · ME Frp 三地共享额度';
+ if(running)result.textContent='正在向三家平台查询余额…';
+ else if(job?.finished){
+   result.textContent='上次手动同步 '+stamp(job.finished)+' · '+data.pools.map(p=>
+     p.pool+(job.results?.[p.pool]?' 已读取':' 未读到余额')).join('　');
+ }
+
  const labels={pending:'待接入',normal:'正常',unknown:'按延迟选线',low:'节流',reserve:'尽量保留',off:'停用'};
  const results={signed:'签到成功',already:'已签到',login:'需重新授权',challenge:'待签到，需完成验证',unconfirmed:'签到未确认',unavailable:'接口暂不可用',manual:'签到需在官网确认',setup:'待授权余额查询'};
  const panels={'ME Frp':'https://www.mefrp.com/','樱花':'https://www.natfrp.com/user/','OpenFrp':'https://console.openfrp.net/'};
- const grid=div('meter-grid');
- const update=async body=>{
-   const latest=await api('traffic',body);
-   if(panel.isConnected){renderTraffic(panel,latest);flash('流量设置已保存，联机工具每 30 秒检查一次。');}
- };
  for(const p of data.pools){
   const status=el('span','meter-status '+p.state,labels[p.state]);
-  const box=div('h-card',line(b(p.pool),status),hint('估算剩余'),el('strong','',bytes(p.left)));
+  const box=div('meter-reading',line(b(p.pool),status),hint('估算剩余'),el('strong','',bytes(p.left)));
   const s=p.sync;
   if(s){
    const stale=data.at*1000-s.checked>3600000;
@@ -896,6 +962,14 @@ function renderTraffic(panel,data){
   box.append(line('今日',b(bytes(p.today))),line('本月',b(bytes(p.month))),
     hint(p.at&&p.balance!==null?(s?.applied===p.at?'自动同步 ':'手动校准 ')+stamp(p.at/1000)+' · '+bytes(p.balance):'等待同步或手动校准'),
     hint(days===null?'暂无可用天数估计':'按最近 24 个整点时段用量，约可用 '+(days>999?'999+':days.toFixed(1))+' 天'));
+  const current=cards.get(p.pool);
+  if(current){
+   current.card.firstElementChild.replaceWith(box);
+   current.enabled=p.enabled;
+   current.toggle.textContent=p.enabled?'暂停选线':'恢复选线';
+   continue;
+  }
+  const item={enabled:p.enabled};
   const amount=input('当前余额','number');amount.min='0';amount.max='1048576';amount.step='any';
   const unit=select({GiB:'GiB',MiB:'MiB',GB:'GB',MB:'MB'},'GiB',()=>{});
   unit.setAttribute('aria-label','余额单位');
@@ -906,11 +980,11 @@ function renderTraffic(panel,data){
       if(!Number.isSafeInteger(balance)||balance<0)throw Error('请填写有效余额。');
       if(confirm(p.pool+' 的余额将重设为 '+bytes(balance)+'，确定吗？'))await update({pool:p.pool,balance});
     }));
-  edit.append(row(button('清除校准',async()=>{if(confirm('清除 '+p.pool+' 余额估算？'))await update({pool:p.pool,balance:null});}),
-    button(p.enabled?'暂停选线':'恢复选线',async()=>{
-     if(confirm((p.enabled?'暂停':'恢复')+p.pool+' 的全部线路？'))await update({pool:p.pool,enabled:!p.enabled});
-    })));
-  box.append(edit);grid.append(box);
+  item.toggle=button(p.enabled?'暂停选线':'恢复选线',async()=>{
+    if(confirm((item.enabled?'暂停':'恢复')+p.pool+' 的全部线路？'))await update({pool:p.pool,enabled:!item.enabled});
+  });
+  edit.append(row(button('清除校准',async()=>{if(confirm('清除 '+p.pool+' 余额估算？'))await update({pool:p.pool,balance:null});}),item.toggle));
+  item.card=div('h-card',box,edit);cards.set(p.pool,item);grid.append(item.card);
  }
  const players=new Map(),routes=new Map();
  for(const [name,route,up,down] of data.rows){
@@ -924,12 +998,21 @@ function renderTraffic(panel,data){
        line(b(key),el('span','','↑ '+bytes(up)+'　↓ '+bytes(down)),b(bytes(up+down)))),
      m.size?null:hint('今日暂无新版工具的流量记录。'));
  }
- panel.replaceChildren(el('h3','','流量看板'),hint('中国标准时间 · '+stamp(data.at)+' 更新。按平台共享额度，ME Frp 三地合计。'),grid,
-   hint('服务器每 30 分钟查询已授权平台的余额。签到请在官网完成，奖励到账后随下次查询同步。OpenFrp 的余额接口不显示签到状态。'),
-   data.daily?dailyTraffic(panel,data):null,
-   usage('今日玩家用量（全部线路）',players),usage('今日各线路用量',routes),
-   hint('仅统计 1.9.3.0 起已上报的联机帧，含热备副本。短连接、未上报部分、握手与加密开销未计入。估算余额按校准值减去上报量，实际扣费以平台为准。'),
-   hint('低于 1 GiB 降低优先级，低于 256 MiB 尽量保留。估算耗尽仍可救急。停用后不再新选，现有主线等其他线路就绪再切换。'));
+ for(const [i,next] of [usage('今日玩家用量（全部线路）',players),usage('今日各线路用量',routes)].entries()){
+   const live=lists.children[i];
+   if(!live)lists.append(next);
+   else{
+     live.firstElementChild.textContent=next.firstElementChild.textContent;
+     while(live.childElementCount>1)live.lastElementChild.remove();
+     live.append(...Array.from(next.children).slice(1));
+   }
+ }
+ if(data.daily){
+   if(!daily.firstChild)daily.append(dailyTraffic(panel,data));
+   else daily.firstChild.refreshData(data);
+ }
+ }
+ paint(initial);
 }
 
 function renderConstruction(panel,data){
@@ -992,10 +1075,10 @@ async function admin(){
   }
   if(a.traffic){
    const meter=div('h-section');meter.id='hub-traffic';
-   renderTraffic(meter,a.traffic);view.append(meter);
+   view.append(meter);mountTraffic(meter,a.traffic);
   }
   view.append(routePanel(a));
-  const clearRoutes=clean;clean=()=>{archives.disposeBackups();clearRoutes();};
+  const clearRoutes=clean,traffic=$('hub-traffic');clean=()=>{traffic?.disposeMeter();archives.disposeBackups();clearRoutes();};
   const codes=el('details','',el('summary','','未使用的邀请码 · '+a.codes.length));
   for(const key of a.codes)codes.append(line('编号 '+key,button('撤销',async()=>{
    if(confirm('确认撤销此未使用的邀请码？'))await save('revoke',{key},'已撤销');},'h-danger')));
