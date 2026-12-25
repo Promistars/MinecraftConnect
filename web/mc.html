@@ -137,7 +137,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=20"></script>
 <div class="body">
 <section id="guide" aria-labelledby="guide-title">
-<div><div class="guide-stamp" data-guide-version="2026.12.26.3">玩家指南　·　2026.12.26</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div><div class="guide-stamp" data-guide-version="2026.12.26.4">玩家指南　·　2026.12.26</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
 <div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
 <div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
 <div id="guide-results" hidden></div>
@@ -226,6 +226,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p>想让玻璃连成一片？打开「选项 → 资源包」，启用 Continuity 的「默认连接纹理」。上下叠放的玻璃板还可启用「玻璃板剔除修复」。</p><p><strong>想看得更远？</strong>启用 Bobby 后，把游戏视频设置里的渲染距离调到 12～16 个区块，按帧率调整。服务器常规发送视距为 8，远处走过的地形由电脑从本地缓存显示，会占用磁盘。第一次到达的区域需要先探索，远景会保留上次看到的样子，走近后才会刷新。</p></details>
 <h2 id="survival-guide">生电生存与挂机</h2>
 <p>服务器采用困难难度。长时间挂机前请给假人备足食物，并检查背包和收集装置。</p>
+<details data-search="GCA 假人驻留 重启恢复 挂机动作 自动合成 playerAction"><summary>重启后还要重新召唤挂机假人吗？</summary>
+<p>正常关服时还在线的 Carpet 假人，开服后会回到原维度、原位置，保留朝向和游戏模式。持续攻击、持续使用物品和按间隔执行的动作会继续。无需给每个假人单独设置。</p>
+<p>只想让假人停手，用 <code>/player 假人名 stop</code>。自动合成等扩展任务用 <code>/playerAction 假人名 stop</code>。不想让假人下次回来，关服前用 <code>/player 假人名 kill</code> 让它下线。把「假人名」替换为实际名字。</p>
+<p>工作台自动合成需要假人面对伸手可及的工作台，并保持打开。重启后可用 <code>/playerAction 假人名 info</code> 检查扩展任务。意外断电时只能读取最后一次写入的状态。世吞等大型机器请提前停机，开服后检查加载范围再启动。</p></details>
 <details data-search="GCA 自动补给 材料"><summary>怎样让假人自动补货？</summary>
 <p>服务器已启用 GugleCarpetAddition（GCA）假人自动补货，无需在客户端安装。空手右键假人，给它手里放一组消耗品，再往普通背包放同种、同属性的备用物品。让假人持续使用物品，手中余量较低时会从背包补充。</p>
 <p>补货会消耗库存。请提前放好备用物品，不要等假人空手后才补。自动进食仍可同时使用。工具自动替换是另一项规则，本次只启用消耗品补货。</p></details>
