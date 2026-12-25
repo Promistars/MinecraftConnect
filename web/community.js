@@ -48,6 +48,7 @@ async function api(op,body){
  if(!active)throw Error('请先授权。');
  const opts={cache:'no-store',credentials:'same-origin'};
  if(['admin','restore','backups','backup'].includes(op))opts.signal=AbortSignal.timeout(15000);
+ if(op==='player-settings'||op==='role')opts.signal=AbortSignal.timeout(9000);
  if(op==='state')opts.signal=AbortSignal.timeout(10000);
  if(op==='traffic-sync')opts.signal=AbortSignal.timeout(60000);
  if(op==='routes')opts.signal=AbortSignal.timeout(20000);
@@ -124,6 +125,7 @@ async function update(force=false,authArea=''){
     if($('hub-construction')){
      renderConstruction($('hub-construction'),fresh);$('hub-construction').hidden=false;
     }
+    if($('hub-permissions')){$('hub-permissions').hidden=false;$('hub-permissions').reloadPlayers?.();}
     if($('hub-addons')){$('hub-addons').hidden=false;$('hub-addons').refreshAddons();}
     if($('hub-routes'))$('hub-routes').hidden=false;
     if($('hub-traffic')){
@@ -141,9 +143,6 @@ async function update(force=false,authArea=''){
   else if(tab==='admin' && $('hub-backups') && !$('hub-reauth')){
    const panel=$('hub-backups'),meter=$('hub-traffic'),rev=meter?.revision;
    const result=await api('admin');
-   if(member===active && panel.isConnected){
-    renderConstruction($('hub-construction'),result);
-   }
    if(member===active && panel.isConnected)meter?.paintMeter(result.traffic,rev);
   }
  }catch(e){
@@ -435,6 +434,7 @@ function status(){
  hint('线路数值是服务器经各节点返回本服的 TLS 握手耗时。你电脑到服务器的实测延迟请看联机工具。'),plot());
 }
 function renewAdmin(){
+ if($('hub-permissions'))$('hub-permissions').hidden=true;
  if($('hub-addons'))$('hub-addons').hidden=true;
  if($('hub-routes'))$('hub-routes').hidden=true;
  if($('hub-traffic'))$('hub-traffic').hidden=true;
@@ -1026,32 +1026,34 @@ function mountTraffic(panel,initial){
 function renderConstruction(panel,data){
  const model=data.construction;
  if(!panel||!model||$('hub-reauth'))return;
- const people=model.players,active=people.filter(p=>p.live).length;
- const signature=JSON.stringify([model,people.map(p=>state.players.some(x=>x.name===p.name&&x.online))]);
- if(panel.snapshot===signature)return;
+ const people=model.players,selected=people.filter(p=>p.enabled).length;
+ const online=people.filter(p=>p.enabled&&p.live).length;
+ const buildStamp=model.at?'最近回执 '+backupTime(model.at):'等待游戏服回执';
+ const signature=JSON.stringify([model.fresh,model.synced,model.revision,people]);
+ if(panel.snapshot===signature){panel.querySelector('.build-time').textContent=buildStamp;return;}
  panel.snapshot=signature;
- const title=line(el('h3','','世吞施工模式'),b(model.synced?'生效中 '+active+' 人 · 已选 '+people.filter(p=>p.enabled).length+' 人':model.fresh?'等待游戏服确认':'暂时无法确认状态'));
- panel.replaceChildren(title,hint('仅选中的真人在线时生效。发送视距上限 20，模拟半径 17。建议游戏渲染距离调至 20 以上。普通玩家仍按日常设置。'),
-   hint('开机前确认 1225 个区块已就绪，按 F3 + G 核对机器边界。加载范围随玩家移动，离开、换维度或关闭前请先停机。'));
+ const title=line(el('h3','','世吞施工模式'),b('已开启 '+selected+' 人 · '+(model.synced?'在线生效 '+online+' 人':model.fresh?'同步中':'等待回执')));
+ panel.replaceChildren(title,line(b('施工视距上限 20 · 模拟半径 17'),el('span','build-time',buildStamp)),
+   hint('设置随账号保留。选中的真人上线后自动加载，离线时暂停。建议将客户端渲染距离调至 20 或更高。'),
+   hint('开机前确认 1225 个区块已就绪，按 F3 + G 核对边界。移动、离开或关闭前先停机。'));
  for(const p of people){
-  const live=p.live,online=state.players.some(x=>x.name===p.name&&x.online);
-  const detail=live?'视距 '+live.view+' · 运算区块 '+live.readyChunks+' / 1225'+
+  const live=p.enabled&&model.synced&&p.live;
+  const detail=live?'实际视距 '+live.view+' · 运算区块 '+live.readyChunks+' / 1225'+
     (live.readyChunks===1225?' 已就绪':' 加载中')+(live.view<20?' · 请调高渲染距离':''):
-    !model.fresh?'状态待核实':!model.synced?'同步中':p.enabled?(online?'尚未生效':'下次上线生效'):'日常模式';
+    !model.fresh?'实时数据已过期，等待游戏服回执':!model.synced?'同步中，等待游戏服确认':
+    !p.enabled?'日常模式 · 视距上限 8 · 模拟半径 10':
+    p.online===false?'离线 · 上线自动加载':p.online?'在线 · 等待加载回执':'在线状态待确认';
   const label=p.enabled?'关闭施工':'开启施工';
   const toggle=button(label,async()=>{
    if(!confirm('为 '+p.name+' '+label+'？'+(p.enabled?'请确认世吞已停机，额外加载范围会撤销。':'在线时会增加服务器负载和流量，离线后保留选择。')))return;
    const result=await api('construction',{name:p.name,enabled:!p.enabled,revision:model.revision});
    if(!panel.isConnected||$('hub-reauth'))return;
+   panel.invalidate?.();
    renderConstruction(panel,result);
    flash('已保存 '+p.name+' 的设置，正在核对游戏服状态。');
-   setTimeout(async()=>{
-    if(!panel.isConnected||$('hub-reauth'))return;
-    try{const next=await api('admin');if(panel.isConnected)renderConstruction(panel,next);}catch(e){flash(e.message);}
-   },3000);
   },p.enabled?'':'h-main');
   toggle.setAttribute('aria-label',p.name+' '+label);
-  const info=div('build-detail',b(p.name),hint(detail));
+  const info=div('build-detail',line(b(p.name),el('span','build-state',p.enabled?'已开启 · 视距 20 / 模拟 17':'未开启')),hint(detail));
   if(live){
    const meter=el('progress');meter.max=1225;meter.value=live.readyChunks;
    meter.setAttribute('aria-label',p.name+' 运算区块');info.append(meter);
@@ -1059,6 +1061,95 @@ function renderConstruction(panel,data){
   panel.append(div('h-line build-player'+(p.enabled?' build-selected':''),info,toggle));
  }
  if(!people.length)panel.append(hint('暂无已绑定的白名单玩家。'));
+}
+
+function mountPlayerSettings(panel,area,initial){
+ const job=div('role-job'),note=hint(''),list=div('role-people');
+ job.setAttribute('role','status');
+ panel.append(job,note,list);
+ let timer,seq=0,lastData=initial,signature='',disposed=false,submitting=false,lastGood=Date.now();
+ const alive=()=>!disposed&&panel.isConnected&&tab==='admin'&&!$('hub-reauth');
+ const target=level=>level?'OP '+level+' 级':'普通玩家';
+ function draw(data){
+  lastData=data;
+  const task=data.roleJob, busy=!!task&&['backup','applying'].includes(task.step);
+  if(area)renderConstruction(area,data);
+  const next=JSON.stringify([data.people,task,submitting]);
+  if(next===signature)return;
+  signature=next;
+  job.hidden=!task;
+  if(task){
+   job.className='role-job role-'+task.step;
+   job.replaceChildren(b(task.name+' → '+target(task.level)+' · '+({backup:'等待备份',applying:'正在应用',done:'已完成',failed:'未完成'}[task.step])),hint(task.message+' '+backupTime(task.at)));
+  }
+  list.replaceChildren();
+  for(const p of data.people){
+   const controls=row(),desc=div('role-person',b(p.name),hint((p.allowed?'已准入':'已停用')+' · '+target(p.level)+' · 设备 '+p.device));
+   if(p.name!==state.me){
+    if(p.allowed){
+     const options={'0':'普通玩家','1':'1 级','2':'2 级 · 游戏指令','3':'3 级 · 管理权限'};
+     const lvl=select(options,String(p.level),()=>{apply.disabled=blocked||Number(lvl.value)===p.level;});
+     lvl.setAttribute('aria-label',p.name+' 权限');
+     const blocked=busy||submitting;
+     lvl.disabled=blocked;
+     if(p.level===4)lvl.add(new Option('当前 4 级','4',true,true));
+     const apply=button('应用',async()=>{
+      const level=Number(lvl.value);
+      if(level===p.level||blocked||submitting||level===4)return;
+      if(!confirm('将 '+p.name+' 从 '+target(p.level)+' 改为 '+target(level)+'？备份通过后会自动应用。'))return;
+      submitting=true;seq++;clearTimeout(timer);note.textContent='正在提交，请稍候…';draw(lastData);
+      try{
+       const result=await api('role',{name:p.name,change:'level'+level,before:p.level});
+       if(!alive())return;
+       note.textContent='';
+       lastData={...lastData,roleJob:result.roleJob};
+       $('hub-backups')?.reloadBackups?.();
+      }catch(e){
+       if(alive()){note.textContent=e.name==='TimeoutError'?'提交结果待核对，正在刷新，请勿重复提交。':e.message;flash(note.textContent);}
+      }finally{
+       submitting=false;
+       if(alive()){draw(lastData);refresh();}
+      }
+     },'h-main');
+     apply.disabled=true;
+     controls.append(lvl,apply);
+    }
+    const change=p.allowed?'deny':'allow',label=p.allowed?'移出白名单':'恢复准入';
+    const whitelist=button(label,async()=>{
+     if(confirm('确定对 '+p.name+' 执行「'+label+'」？'))await save('role',{name:p.name,change},'已核对游戏服权限记录');
+    },p.allowed?'h-danger':'');
+    whitelist.disabled=busy||submitting;
+    controls.append(whitelist);
+   }else controls.append(b('服主 · 已保护'));
+   list.append(line(desc,controls));
+  }
+ }
+ function schedule(delay){clearTimeout(timer);if(!disposed)timer=setTimeout(refresh,delay);}
+ function invalidate(){seq++;schedule(2200);}
+ async function refresh(){
+  if(!alive()||document.hidden||submitting)return;
+  clearTimeout(timer);
+  const n=++seq;
+  try{
+   const data=await api('player-settings');
+   if(!alive()||n!==seq)return;
+   if(note.dataset.retry){note.textContent='';delete note.dataset.retry;}
+   lastGood=Date.now();
+   draw(data);
+  }catch(e){
+   if(!alive()||n!==seq)return;
+   note.textContent='暂时无法刷新，请稍后核对。';note.dataset.retry='1';
+   if(area&&Date.now()-lastGood>14000){
+    renderConstruction(area,{construction:{...lastData.construction,synced:false,fresh:false}});
+   }
+  }finally{if(n===seq&&alive())schedule(3000);}
+ }
+ if(area)area.invalidate=invalidate;
+ const visible=()=>{if(!document.hidden)refresh();};
+ document.addEventListener('visibilitychange',visible);
+ panel.reloadPlayers=refresh;
+ panel.disposePlayers=()=>{disposed=true;seq++;clearTimeout(timer);document.removeEventListener('visibilitychange',visible);};
+ draw(initial);schedule(3000);
 }
 
 function mountAddons(panel){
@@ -1246,21 +1337,12 @@ async function admin(){
     const result=await api('issue',{});code.hidden=false;
     code.replaceChildren(line(el('code','',result.code),button('复制',async()=>{await navigator.clipboard.writeText(result.code);flash('已复制');})),hint('编号 '+result.key+' · 刷新或离开本页后不再显示原码。刷新后可撤销。'));
    })),code,codes));
-  const people=section('白名单与权限',hint('设备指纹来自当前绑定记录。调整 OP 前会核对近期备份，移出白名单会断开连接。'));
-  for(const p of a.people){
-   const controls=row(),desc=div('',b(p.name),hint((p.allowed?'已准入':'已停用')+' · '+(p.level?'OP '+p.level:'普通玩家')+' · 设备 '+p.device));
-   if(p.name!==state.me){
-    const send=async(change,label)=>{if(confirm('确定对 '+p.name+' 执行「'+label+'」？'))await save('role',{name:p.name,change},'已核对游戏服权限记录');};
-    if(p.allowed){
-     const lvl=select({'0':'普通玩家','1':'1 级','2':'2 级 · 游戏指令','3':'3 级 · 管理权限'},String(p.level),()=>{});
-     controls.append(lvl,button('应用',()=>send('level'+lvl.value,'权限改为 '+lvl.value+' 级')));
-    }
-    controls.append(button(p.allowed?'移出白名单':'恢复准入',()=>send(p.allowed?'deny':'allow',p.allowed?'移出白名单':'恢复准入'),p.allowed?'h-danger':''));
-   }else controls.append(b('服主 · 已保护'));
-   people.append(line(desc,controls));
-  }
+  const people=section('白名单与权限',hint('修改 OP 只需确认一次。自动核对 5 分钟内的备份，必要时先备份再应用。移出白名单会断开连接。'));
+  people.id='hub-permissions';
   view.append(people,section('最近的断线与重启',...a.events.slice(-10).reverse().map(x=>line(stamp(x[0]),x[1])),
    a.events.length?null:hint('开始记录后暂无事件。')),section('控制台摘要',hint('只读 · 原日志时间为 UTC。省略聊天、凭证和地址。'),el('pre','',a.console.join('\n')||'暂无记录')));
+  mountPlayerSettings(people,$('hub-construction'),a);
+  const stopOther=clean;clean=()=>{people.disposePlayers();stopOther();};
  }catch(e){if(tab==='admin' && state?.admin && !$('hub-reauth'))view.replaceChildren(hint(e.message),button('重试',()=>show('admin')));}
 }
 document.addEventListener('friendsmc-locked',lock);

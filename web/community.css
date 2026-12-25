@@ -225,3 +225,15 @@
 #hub-addons [role=status]{color:#29563e;font-weight:bold}
 #hub-addons .ad-versions select{flex:1 1 150px}
 @media(max-width:520px){#hub-addons .ad-search select{width:100%}#hub-addons .ad-search input{flex-basis:95px}#hub-addons .ad-search button{flex:1 0 50px}}
+
+#hub-construction .build-time{font-size:13px;color:#54664f;font-variant-numeric:tabular-nums}
+#hub-construction .build-state{font-size:14px;color:#555e57}
+#hub-construction .build-selected .build-state{font-weight:bold;color:#235637}
+#hub-construction .build-detail .h-line{justify-content:flex-start;padding:0;border:0;gap:4px 14px}
+#hub-permissions .role-job{border-left:4px solid #a17424;background:#fff3d6;padding:10px 14px;margin-top:10px}
+#hub-permissions .role-done{border-color:#357054;background:#edf4dc}
+#hub-permissions .role-failed{border-color:#aa4828;background:#fff0e5}
+#hub-permissions .role-person{overflow-wrap:anywhere;min-width:0}
+#hub-permissions .role-job p,#hub-permissions .role-person p{margin:4px 0 0}
+#hub-permissions .role-people .h-row{max-width:100%}
+#hub-permissions .role-people select{max-width:100%}

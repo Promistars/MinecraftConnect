@@ -109,7 +109,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 @media(max-width:58rem){#guide{grid-template-columns:1fr}.body{row-gap:22px}.guide-links a{flex:1 0 27%;font-size:14px;padding:7px 4px}}
 @media(max-width:26rem){.guide-links a{flex-basis:40%}.quick .actual-port{grid-column:1/-1}.body .guide-stamp{font-size:13px}}
 
-</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=6"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
+</style><link rel="stylesheet" href="/mc?closet=style"><link rel="stylesheet" href="/mc?hub=css&amp;v=7"></head><body><nav aria-label="站内导航"><b><i class="grass" aria-hidden="true"></i>FriendsMC_server</b><a href="#hub">生存手册</a><a href="#community">皮肤衣柜</a><a href="#guide">进服教程 ↓</a></nav><main>
 <header class="hero"><div class="intro"><div class="edition">JAVA 26.4 · FABRIC · 生电生存</div><h1><span>Minecraft</span>好友联机</h1><p>Windows 64 位独立启动器 2.0.11.0 · 基础整合包 v13<br>自动安装游戏与模组，也能沿用已有存档。首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护，遇到危险提示先联系服主。</p><div class="actions"><a class="btn" id="launch" href="/mc/download" download="MinecraftConnect.exe">↓ 下载独立启动器</a><a class="alt" id="alternate" href="friendsmc-mc://launch/" hidden>已装过？直接启动</a></div><p class="hint" id="launch-status" role="status"></p><button id="remember" hidden>工具已打开，记住这台电脑</button></div><canvas class="art" id="world" width="320" height="209" aria-hidden="true"></canvas></header>
 <div class="quick"><span>手动连接默认地址<code id="address">127.0.0.1:25565</code></span><button id="copy" type="button" hidden>复制默认地址</button><span class="actual-port">端口变化时，在启动器按 <b>C</b> 复制实际地址。<a href="#port-guide">端口帮助</a></span><span id="notice" role="status"></span></div>
 <section id="hub" aria-labelledby="hub-title">
@@ -134,10 +134,10 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
-<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=19"></script>
+<script defer src="/mc?closet=script&amp;v=7"></script><script defer src="/mc?hub=js&amp;v=20"></script>
 <div class="body">
 <section id="guide" aria-labelledby="guide-title">
-<div><div class="guide-stamp" data-guide-version="2026.12.26.2">玩家指南　·　2026.12.26</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
+<div><div class="guide-stamp" data-guide-version="2026.12.26.3">玩家指南　·　2026.12.26</div><h2 id="guide-title">从第一次进服到日常生存</h2></div>
 <div class="guide-find" hidden><label for="guide-search">搜索教程和常见问题</label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="试试「换机」「黑窗」「假人」「1033」"></div>
 <div class="guide-links" aria-label="教程目录"><a href="#start-guide">首次进服</a><a href="#rejoin">再次进服</a><a href="#web-guide">地图与换肤</a><a href="#mods-guide">更新模组</a><a href="#mod-tips">模组快捷键</a><a href="#survival-guide">生电生存</a><a href="#move-guide">换电脑</a><a href="#network-guide">网站故障</a><a href="#help">常见问题</a></div>
 <div id="guide-results" hidden></div>
@@ -233,6 +233,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p><b>查看静态全景</b>　先把游戏渲染距离调到 20～24 个区块，绕场走一圈并经过中间，让 Bobby 缓存需要的地形。站在角落看对角时，距离比看正对面更远。缓存显示上次收到的地形，无法核对远端活塞和 TNT 的实时状态。</p>
 <p><b>日常模式</b>　发送视距为 8，模拟距离为 10。中心假人能帮助加载区块，但不会把远端画面发给你。按 F3 + G 查看区块边界，把折返站、扫地机和额外伸出的部分也算进范围。先停机检查整个行程的加载覆盖，避免唯一负责加载的玩家或假人中途离开。</p>
 <p><b>实时施工</b>　服主在「生存手册 → 服主管理 → 世吞施工模式」按人开启。选中的玩家把渲染距离调到 20 或更高，发送视距上限为 20，模拟半径为 17。等面板显示 1225 / 1225 后，再核对折返站和整段行程是否都在玩家所在区块的东西、南北各 17 个区块范围内。远处实体仍受追踪距离限制。</p>
+<p>「已开启」表示保存了账号设置。「在线生效」表示游戏服已回报正在为该玩家加载。离线时保留设置，再次上线自动加载。面板会显示游戏服最近回执时间，回执过期请先停机核对。</p>
 <p>施工会增加流量和服务器负载。移动、换维度、下线或关闭前先停机。离线后撤销额外加载，下次上线自动恢复。完工后请服主关闭。</p></details>
 <details><summary>Carpet 假人持续攻击时怎么吃东西？</summary>
 <p>空手右键假人，把面包、牛排或金胡萝卜放进普通背包。留在潜影盒里的食物不会被取出。主副手仍可拿剑和图腾。</p><p>饥饿值降到 16/20（还剩 8 个鸡腿）或以下时，假人会暂停攻击、进食，然后继续原来的动作。普通食物吃完会吃腐肉，饥饿效果仍会生效。食物耗尽后仍有饿死风险。</p></details>
@@ -307,6 +308,7 @@ nav,main,footer{max-width:78rem;padding-inline:clamp(14px,3vw,44px)}
 <p>相册和在线名单仅对白名单成员授权的浏览器开放。名单只显示已绑定且仍在白名单里的在线玩家和头像，假人不计入人数。上传前请检查聊天、坐标和其他私人信息。</p></details>
 <h3>服主操作</h3>
 <details><summary>为何看不到服主管理？如何续期？</summary>
+<p>在「白名单与权限」选择等级，点一次「应用」并确认。系统会核对 5 分钟内的备份，必要时自动备份。关闭页面也会继续，回到面板可查看进度。收到游戏服回执且等级一致才显示完成。备份失败不会改权。无需重新进服或重启。</p>
 <p>仅服主账号显示「服主管理」，其他 OP 和普通成员都没有此入口。管理授权从设备验证通过起有效 1 小时。过期后在原栏目点「重新授权」，完成后再确认刚才的操作。</p></details>
 <details><summary>服主怎么手动备份？</summary>
 <p>在「生存手册 → 服主管理」顶部的「整服备份」点「手动备份」。允许玩家在线，存档时会短暂占用服务器。面板会单独刷新排队、存档和校验状态。看到校验通过后展开「查看备份与回档」，按中国标准时间核对备份开始时间和校验完成时间。备份轮换后总份数会保持不变。若连接中断，先点「刷新状态」，不要重复提交。</p></details>

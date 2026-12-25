@@ -100,6 +100,85 @@ async def run(src, temp):
         assert not community.administration()['construction']['fresh']
         after=await toggle(enabled=False,revision=both['revision'])
         assert [p['name'] for p in after['players'] if p['enabled']]==[names[1]]
+        # Isolated test: the game consumes a single message after a successful backup.
+        async def request_level(status=200,cookie=owner,headers=browser,**kw):
+            r=await client.post('/mc?hub=role',json=dict({'name':names[0],'change':'level2','before':0},**kw),headers=headers,cookies=cookie)
+            assert r.status==status,(r.status,await r.text())
+            if status==200:return (await r.json())['roleJob']
+        async def panel():
+            r=await client.get('/mc?hub=player-settings',cookies=owner)
+            assert r.status==200
+            return await r.json()
+        for cookie,status in [({},401),(normal,403),(session(1,39599),403)]:
+            await request_level(status,cookie)
+            assert (await client.get('/mc?hub=player-settings',cookies=cookie)).status==status
+        await request_level(403,headers={**browser,'Origin':'https://example.org'})
+        await request_level(400,name=names[1])
+        await request_level(400,change='level4')
+        await request_level(409,before=2)
+        def pulse():
+            community.write(history.STATE/'keeper.json',dict(pid=1234,ready=True,at=int(time.time())))
+            community.write(history.STATE/'pulse.json',dict(at=int(time.time()),players={}))
+        pulse()
+        config=community.construction_choice()
+        community.write(history.STATE/'construction-status.json',dict(pid=1234,at=int(time.time()),revision=config['revision'],players={}))
+        m=(await panel())['construction']
+        assert m['synced'] and any(e['enabled'] and e['online'] is False and not e['live'] for e in m['players'])
+        old=dict(state='ready',records=[dict(snapshot='old',at=1)],requested=0,completed=0,updated=int(time.time()),restoreEnabled=True)
+        def backup(**opts):community.write(community.RECOVERY,{**old,**opts})
+        backup()
+        stamp=history.STATE/'backup.request'
+        cmd=history.STATE/'roles.pending'
+        outcome=history.STATE/'roles.result'
+        ops=temp/'ops.json'
+        community.write(ops,[])
+        assert (await request_level())['step']=='backup'
+        requested=stamp.stat().st_mtime_ns//1000000
+        assert requested and (await request_level())['step']=='backup'
+        assert stamp.stat().st_mtime_ns//1000000==requested
+        await request_level(409,change='level3')
+        assert not (await panel())['people'][0]['level'] and not cmd.exists()
+        assert not community.backup_view()['canRestore']
+        backup(requested=requested,completed=requested)
+        await asyncio.sleep(1.15)
+        assert not cmd.exists() and community.role_busy()
+        def done(n):
+            backup(requested=n,completed=n,records=[dict(snapshot='new',at=int(time.time()))])
+        done(requested)
+        async def ack(change,level):
+            for _ in range(100):
+                if cmd.exists():break
+                await asyncio.sleep(.04)
+            assert cmd.exists(),community.role_job
+            key,user,task=cmd.read_text().split()
+            assert user==names[0] and task==change
+            cmd.unlink()
+            community.write(ops,[dict(**allowed[0],level=level)] if level else [])
+            community.write(outcome,(key+' ok').encode())
+            await asyncio.wait_for(community.role_worker,3)
+            fields=await panel()
+            assert fields['roleJob']['step']=='done',fields
+            assert next(i for i in fields['people'] if i['name']==user)['level']==level
+        await ack('level2',2)
+        assert (await request_level(before=2,change='level0'))['step']=='applying'
+        await ack('level0',0)
+        assert stamp.stat().st_mtime_ns//1000000==requested
+        backup()
+        await request_level()
+        n=stamp.stat().st_mtime_ns//1000000
+        backup(requested=n,state='failed')
+        await asyncio.wait_for(community.role_worker,4)
+        assert community.role_job['step']=='failed' and not cmd.exists()
+        backup()
+        await request_level()
+        whitelist(allowed[1:])
+        done(stamp.stat().st_mtime_ns//1000000)
+        await asyncio.wait_for(community.role_worker,4)
+        assert community.role_job['step']=='failed' and not cmd.exists()
+        whitelist(allowed)
+        stamp.unlink()
+        community.role_job=None
+        print('PASS one-click OP, offline builder, no duplicate, fresh backup, verified promotion/demotion, failed backup, whitelist change')
         # Restore controls are separate from the expensive dashboard reads.
         snapshot='mc-20261220T123456Z'
         report=dict(state='ready',updated=int(time.time()),records=[dict(snapshot=snapshot,at=100,started=80,size=500)],

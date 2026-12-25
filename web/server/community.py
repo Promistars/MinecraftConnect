@@ -225,7 +225,9 @@ def construction_choice():
 def construction_status(people,guard):
     config=construction_choice()
     report=read(STATE/'construction-status.json')
-    fresh=bool(guard.get('ready') and guard.get('pid') and report.get('pid')==guard['pid']
+    pulse=read(STATE/'pulse.json')
+    online=pulse.get('players',{}) if guard.get('ready') and 0<=time.time()-pulse.get('at',0)<18 else None
+    fresh=bool(guard.get('pid') and report.get('pid')==guard['pid']
                and 0<=time.time()-report.get('at',0)<15)
     synced=fresh and report.get('revision')==config['revision']
     selected=set(config['players'])
@@ -235,8 +237,9 @@ def construction_status(people,guard):
         uid=str(auth.player_id(name))
         if not p['allowed'] and uid not in selected:continue
         info=report.get('players',{}).get(uid) if synced else None
-        rows.append(dict(name=name,enabled=uid in selected,live=info))
-    return dict(revision=config['revision'],fresh=fresh,synced=synced,players=rows)
+        rows.append(dict(name=name,enabled=uid in selected,live=info,
+                         online=True if info else (uid in online if online is not None else None)))
+    return dict(revision=config['revision'],fresh=fresh,synced=synced,players=rows,at=report.get('at',0))
 
 
 def set_construction(name,enabled,revision=None):
@@ -270,7 +273,7 @@ def backup_view():
         report.update(requested=stamp,state='waiting')
     guard=read(STATE/'keeper.json')
     report.update(checked=now,restore=job,restoring=active,fresh=fresh,
-                  canRestore=bool(fresh and report.get('restoreEnabled') and not active
+                  canRestore=bool(not role_busy() and fresh and report.get('restoreEnabled') and not active
                       and report.get('state') in ('ready','deferred') and guard.get('ready')
                       and guard.get('pid') and not any((STATE/n).exists() for n in
                       ('maintenance.json','maintenance.cancel','manual-stop','roles.pending'))))
@@ -295,16 +298,21 @@ def queue_restore(body):
     return backup_view()
 
 
-def administration():
+def player_panel():
     allow=entries('whitelist.json')
     ops=entries('ops.json')
     with closing(sqlite3.connect((HOME/'invites.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
         people=[dict(name=n,allowed=n in allow,level=ops.get(n,{}).get('level',0),
                      device=hashlib.sha256(t.encode()).hexdigest()[:10] if t else '')
                 for n,t in db.execute('SELECT name,token FROM invites WHERE active=1 ORDER BY name')]
-        codes=[r[0][:16] for r in db.execute('SELECT code FROM invites WHERE name IS NULL AND active=0 ORDER BY rowid DESC')]
     guard=read(STATE/'keeper.json')
-    return dict(people=people,construction=construction_status(people,guard),codes=codes,backups=backup_view(),console=console_summary(),
+    return dict(people=people,construction=construction_status(people,guard),roleJob=role_job)
+
+def administration():
+    guard=read(STATE/'keeper.json')
+    with closing(sqlite3.connect((HOME/'invites.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
+        codes=[r[0][:16] for r in db.execute('SELECT code FROM invites WHERE name IS NULL AND active=0 ORDER BY rowid DESC')]
+    return dict(**player_panel(),codes=codes,backups=backup_view(),console=console_summary(),
                 routePlayers=route_history.recent_players(),traffic=traffic_view(),
                 maintenance=(STATE/'maintenance.json').exists(),events=guard.get('events',[]),starts=guard.get('starts',[]))
 
@@ -343,13 +351,111 @@ def say(words):
         f.write(('say [FriendsMC] '+words+'\n').encode())
 
 
+# A confirmed OP change belongs to the server. Closing the tab must not cancel it.
+role_worker=None
+role_job=None
+
+def role_busy():
+    return bool(role_job and role_job['step'] in ('backup','applying'))
+
+def role_progress(name,level,step,message):
+    global role_job
+    role_job=dict(name=name,level=level,step=step,message=message,at=int(time.time()))
+
+def operator_target(name):
+    require(isinstance(name,str) and re.fullmatch('[A-Za-z0-9_]{3,16}',name) and name!=OWNER)
+    with closing(sqlite3.connect((HOME/'invites.sqlite3').as_uri()+'?mode=ro',uri=True)) as db:
+        record=db.execute('SELECT token FROM invites WHERE active=1 AND name=?',(name,)).fetchone()
+    require(record and record[0] and name in entries('whitelist.json'),'只能调整已绑定的白名单成员。')
+    return record[0],entries('ops.json').get(name,{}).get('level',0)
+
+def role_guard():
+    guard=read(STATE/'keeper.json')
+    if (not guard.get('ready') or not guard.get('pid') or not 0<=time.time()-guard.get('at',0)<22
+        or any((STATE/n).exists() for n in ('maintenance.json','manual-stop','roles.pending','restore.pending'))
+        or backup_view()['restoring']):
+        raise web.HTTPConflict(text='服务正在维护或状态过期，未下发权限变更。')
+    return guard['pid']
+
+def recent_backup(report):
+    return bool(report.get('records') and 0<=time.time()-report['records'][0]['at']<=300)
+
+def queue_operator(body,digest):
+    global role_worker
+    name=body.get('name')
+    change=body.get('change')
+    require(change in ('level0','level1','level2','level3'))
+    level=int(change[-1])
+    before=operator_target(name)
+    if role_busy():
+        if role_job['name']==name and role_job['level']==level:return role_job
+        raise web.HTTPConflict(text='有权限任务正在执行，请等它完成。')
+    if 'before' in body and body['before']!=before[1]:
+        raise web.HTTPConflict(text='当前权限已经变化，请核对后重试。')
+    if before[1]==level:
+        role_progress(name,level,'done','当前已经是所选权限，无需修改。')
+        return role_job
+    pid=role_guard()
+    report=backup_view()
+    if not report['fresh']:raise web.HTTPConflict(text='备份服务状态过期，未提交权限变更。')
+    if report.get('state') in ('running','waiting'):
+        stamp=report.get('requested',0)
+        previous=report['records'][0]['snapshot'] if report.get('records') else None
+    elif report.get('state') in ('ready','deferred') and recent_backup(report):
+        stamp=previous=None
+    else:
+        previous=report['records'][0]['snapshot'] if report.get('records') else None
+        stamp=request_backup()
+    if stamp is not None:
+        role_progress(name,level,'backup','等待备份完成，随后自动应用。可以关闭页面。')
+    else:
+        role_progress(name,level,'applying','已核对最近 5 分钟的备份，正在应用。')
+    role_worker=asyncio.create_task(finish_operator(name,change,digest,before,pid,stamp,previous))
+    return role_job
+
+async def finish_operator(name,change,digest,before,pid,stamp,previous):
+    level=int(change[-1])
+    try:
+        until=time.monotonic()+900
+        if stamp is not None:
+            while True:
+                data=backup_view()
+                if time.monotonic()>=until:
+                    raise web.HTTPConflict(text='备份等待超时，权限未修改。')
+                if data.get('state')=='failed' and data.get('requested',0)>=stamp:
+                    raise web.HTTPConflict(text='备份失败，权限未修改。请检查备份状态。')
+                if (data['fresh'] and data.get('completed',0)>=stamp and recent_backup(data)
+                        and data['records'][0]['snapshot']!=previous):
+                    break
+                await asyncio.sleep(1)
+        async with admin_lock:
+            if role_guard()!=pid or auth.owner(digest)!=OWNER or operator_target(name)!=before:
+                raise web.HTTPConflict(text='游戏进程、设备绑定或原权限发生变化，已取消。')
+            if not recent_backup(backup_view()):
+                raise web.HTTPConflict(text='近期备份校验失败，权限未修改。')
+            role_progress(name,level,'applying','备份已确认，正在等待游戏服回执。')
+            await send_role(name,change)
+            role_progress(name,level,'done','游戏服已确认，权限已刷新。')
+    except web.HTTPConflict as e:
+        role_progress(name,level,'failed',e.text)
+    except (web.HTTPBadRequest,web.HTTPUnauthorized,web.HTTPForbidden):
+        role_progress(name,level,'failed','设备授权或白名单已变化，已取消。')
+    except Exception as exc:
+        print('Operator update failed',type(exc).__name__,flush=True)
+        role_progress(name,level,'failed','未确认权限变更，请检查当前等级。')
+
+
 async def role(name,change):
-    require(name!=OWNER and name in group() and change in ('allow','deny','level0','level1','level2','level3'))
+    require(name!=OWNER and name in group() and change in ('allow','deny'))
     if change=='deny' and name in entries('ops.json'):raise web.HTTPConflict(text='请先撤销这名玩家的 OP。')
     state=read(RECOVERY)
     if not state.get('records') or time.time()-state['records'][0]['at']>300:
         request_backup()
         raise web.HTTPConflict(text='已安排权限变更前的备份。等「最近备份」更新后再确认。')
+    await send_role(name,change)
+
+
+async def send_role(name,change):
     msg=STATE/'roles.pending'
     key=secrets.token_hex(8)
     if msg.exists() or not readings()['ready']:raise web.HTTPConflict(text='游戏服正在忙，请稍后重试。')
@@ -367,7 +473,9 @@ async def role(name,change):
     raise web.HTTPConflict(text='未确认变更成功，请刷新核对。')
 
 
-async def admin(op,body):
+async def admin(op,body,digest=None):
+    if role_busy() and (op in ('schedule','restore') or (op=='role' and body.get('change') in ('allow','deny'))):
+        raise web.HTTPConflict(text='请等权限变更完成后再操作。')
     if op in ('backup','restore','schedule','role') and backup_view()['restoring']:
         raise web.HTTPConflict(text='回档正在进行，请等待本次任务结束。')
     if op=='restore':
@@ -387,6 +495,9 @@ async def admin(op,body):
         await asyncio.to_thread(set_construction,body['name'],body['enabled'],body['revision'])
         return await asyncio.to_thread(administration)
     elif op=='role':
+        if body.get('change') not in ('allow','deny'):
+            require(digest and auth.owner(digest)==OWNER)
+            return dict(roleJob=queue_operator(body,digest))
         await role(text(body.get('name'),16),body.get('change'))
     elif op=='backup':
         require(time.time()-last_action.get('backup',0)>30,'备份已提交，请稍候。')
@@ -491,7 +602,7 @@ async def handle(request):
             except (ValueError,UnicodeError):raise web.HTTPBadRequest()
             require(isinstance(body,dict))
         return await addon_store.serve(request,op,body,check_owner)
-    who=identity(request,op in ('admin','backups','traffic','traffic-sync','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
+    who=identity(request,op in ('admin','player-settings','backups','traffic','traffic-sync','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
     if get:
         if op=='state':
             state=await asyncio.to_thread(public_state)
@@ -500,7 +611,10 @@ async def handle(request):
             report=await asyncio.to_thread(backup_view)
             identity(request,True)
             return auth.reply(report)
-        if op=='admin':return auth.reply(await asyncio.to_thread(administration))
+        if op in ('admin','player-settings'):
+            result=await asyncio.to_thread(administration if op=='admin' else player_panel)
+            identity(request,True)
+            return auth.reply(result)
         if op=='skin':
             who=request.query.get('who')
             require(who in entries('whitelist.json'))
@@ -542,7 +656,7 @@ async def handle(request):
     if op in ('issue','revoke','role','construction','backup','restore','schedule','cancel','notice'):
         async with admin_lock:
             identity(request,True)
-            return auth.reply(await admin(op,body))
+            return auth.reply(await admin(op,body,auth.lookup(auth.sessions,request.cookies.get(auth.COOKIE))))
     identity(request)
     board=store()
     record=dict(at=int(time.time()),id=secrets.token_hex(8),by=who)
