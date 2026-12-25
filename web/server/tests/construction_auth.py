@@ -60,6 +60,9 @@ async def run(src, temp):
             return {a.COOKIE:a.issue(a.sessions,hashlib.sha256(tokens[i].encode()).hexdigest(),ttl)}
         owner=session(1)
         normal=session(0)
+        assert (await client.get('/mc?hub=admin',cookies=session(1,39602))).status==200
+        assert (await client.get('/mc?hub=admin',cookies=session(1,39600))).status==403
+        print('PASS 1 hour owner authorization boundary')
         body=dict(name=names[0],enabled=True,revision='')
         async def toggle(status=200,who=owner,headers=browser,**changes):
             r=await client.post('/mc?hub=construction',json={**body,**changes},headers=headers,cookies=who)
@@ -67,7 +70,7 @@ async def run(src, temp):
             if status==200:return (await r.json())['construction']
         await toggle(401,{})
         await toggle(403,normal)
-        await toggle(403,session(1,40000))
+        await toggle(403,session(1,39599))
         await toggle(403,headers={**browser,'Origin':'https://example.org'})
         await toggle(400,headers={'Origin':a.ORIGIN})
         await toggle(400,name='MissingUser')
@@ -108,7 +111,7 @@ async def run(src, temp):
             r=await client.post('/mc?hub=restore',json={**body,**updates},headers=headers,cookies=who)
             assert r.status==status,(r.status,await r.text())
             return r
-        for cookie,status in [({},401),(normal,403),(session(1,40000),403),(owner,200)]:
+        for cookie,status in [({},401),(normal,403),(session(1,39599),403),(owner,200)]:
             r=await client.get('/mc?hub=backups',cookies=cookie)
             assert r.status==status
             if status==200:assert (await r.json())['canRestore'] and 'no-store' in r.headers['Cache-Control']
@@ -146,7 +149,7 @@ async def run(src, temp):
         with patch.object(worker,'credential',lambda x:'test'),patch.object(worker,'query',fake):
             assert (await poll({})).status==401
             assert (await poll(normal)).status==403
-            assert (await poll(session(1,40000))).status==403
+            assert (await poll(session(1,39599))).status==403
             assert (await poll(owner,headers={**browser,'Origin':'https://example.org'})).status==403
             assert (await poll(owner,headers={'Origin':a.ORIGIN})).status==400
             assert (await poll(owner,body={'provider':'me'})).status==400

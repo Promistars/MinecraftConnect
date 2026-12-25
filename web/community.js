@@ -52,7 +52,13 @@ async function api(op,body){
  if(op==='traffic-sync')opts.signal=AbortSignal.timeout(60000);
  if(op==='routes')opts.signal=AbortSignal.timeout(20000);
  if(body!==undefined)Object.assign(opts,{method:'POST',headers:{'X-FriendsMC-Action':'1'},body:body instanceof Blob?body:JSON.stringify(body)});
- const r=await fetch(url(op),opts);
+ if(op.startsWith('addon-'))opts.signal=AbortSignal.timeout(op==='addon-upload'?180000:90000);
+ let endpoint=url(op);
+ if(op==='addon-upload'){
+   endpoint+='&name='+encodeURIComponent(body.name);
+   opts.body=body;opts.headers['Content-Type']='application/octet-stream';
+ }
+ const r=await fetch(endpoint,opts);
  if(member!==active)throw Error('登录状态已变化。');
  if(r.status===401){document.dispatchEvent(new Event('friendsmc-expired'));throw Error('请重新授权。');}
  if(r.status===403 && op!=='state' && state?.admin && tab==='admin'){
@@ -118,6 +124,7 @@ async function update(force=false,authArea=''){
     if($('hub-construction')){
      renderConstruction($('hub-construction'),fresh);$('hub-construction').hidden=false;
     }
+    if($('hub-addons')){$('hub-addons').hidden=false;$('hub-addons').refreshAddons();}
     if($('hub-routes'))$('hub-routes').hidden=false;
     if($('hub-traffic')){
      const meter=$('hub-traffic');meter.hidden=false;
@@ -428,6 +435,7 @@ function status(){
  hint('线路数值是服务器经各节点返回本服的 TLS 握手耗时。你电脑到服务器的实测延迟请看联机工具。'),plot());
 }
 function renewAdmin(){
+ if($('hub-addons'))$('hub-addons').hidden=true;
  if($('hub-routes'))$('hub-routes').hidden=true;
  if($('hub-traffic'))$('hub-traffic').hidden=true;
  if($('hub-backups')){$('hub-backups').hidden=true;$('hub-backups').pauseBackups?.();}
@@ -1053,6 +1061,157 @@ function renderConstruction(panel,data){
  if(!people.length)panel.append(hint('暂无已绑定的白名单玩家。'));
 }
 
+function mountAddons(panel){
+ const targets={client:'玩家客户端',server:'仅服务端',both:'客户端和服务端'};
+ const channel={release:'正式版',beta:'测试版',alpha:'预览版'};
+ const label=i=>i.kind==='mod'?'模组':'材质包';
+ const active=()=>panel.isConnected&&tab==='admin'&&!$('hub-reauth');
+ const info=hint('正在读取资源列表…'),status=hint(''),installed=div('ad-installed'),drafts=div('ad-drafts');
+ const kind=select({mod:'Fabric 模组',resourcepack:'材质包'},'mod',()=>{results.replaceChildren();searchStatus.textContent='';});
+ const query=input('输入名称或关键词','text',80);query.required=false;kind.setAttribute('aria-label','资源类型');
+ const results=div('ad-results'),searchStatus=hint('');
+ const file=el('input');file.type='file';file.accept='.jar,.zip';file.multiple=true;file.hidden=true;
+ const drop=el('button','ad-drop',b('拖入 JAR / ZIP 文件，或点击选择'),hint('支持多选 · 单个最多 96 MiB · 按内部信息识别类型和版本'));
+ drop.type='button';
+ const shelf=el('details','ad-shelf',el('summary','','搜索或上传资源'));
+ const searchForm=form([kind,query],'搜索',()=>search(0));searchForm.classList.add('ad-search');
+ shelf.append(searchForm,searchStatus,results,drop,file);
+ status.setAttribute('role','status');searchStatus.setAttribute('role','status');
+ let busy=false,current,searchId=0;
+ const describe=i=>line(b(i.title),el('span','ad-pill',label(i)+' · '+bytes(i.size)));
+ function meta(i){
+   return hint([i.kind==='pack'?'资源格式 '+i.version:i.id+' · '+i.version,i.name,
+     i.source?'Modrinth / '+i.source:'本地上传'].join('　'));
+ }
+ function error(e){return e.name==='TimeoutError'?'请求超时，请刷新列表核对结果。':e.message;}
+ async function run(text,fn){
+   if(!active()||busy)return;
+   busy=true;status.textContent=text;
+   panel.setAttribute('aria-busy','true');
+   try{await fn();}
+   catch(e){if(active())status.textContent=error(e);}
+   finally{busy=false;panel.removeAttribute('aria-busy');}
+ }
+ function change(op,i,target){
+   const install=op==='addon-apply',discard=op==='addon-discard';
+   const action=install?'确认安装':discard?'丢弃待确认文件':'撤回资源';
+   const dest=target||i.target;
+   const server=dest==='server'||dest==='both'||i.previousServer;
+   if(!confirm(action+'「'+i.title+'」？'+(dest?'\n范围 · '+targets[dest]:'')+
+     (install&&i.replace?'\n将替换已发布的 '+i.replace+'，安装范围以本次选择为准。':'')+
+     (discard?'':(server?'\n服务端文件立即变更，下次重启生效。':'')+
+       (dest!=='server'||i.previousClient?'\n玩家下次一键进服时同步。':'')+
+       (install&&i.kind==='mod'?'\n模组可运行代码。请确认你信任来源并已测试。':''))))return;
+   return run('正在校验资源和前置…',async()=>{
+     const data=await api(op,{sha:i.sha,revision:current.revision,...(target?{target}:{})});
+     if(!active())return;
+     draw(data);
+     status.textContent=discard?'已丢弃。':(install?'已发布。':'已撤回。')+(server?'服务端下次重启生效。':'')+
+       (dest!=='server'||i.previousClient?'玩家下次一键进服时同步。':'');
+   });
+ }
+ function draft(i){
+   const box=div('h-card',describe(i),meta(i));
+   if(i.kind==='mod'){
+     box.append(hint('Minecraft '+i.requirement+' · 必需前置 '+(i.depends.join('、')||'未声明')));
+   }
+   if(i.replace)box.append(hint('更新将替换 '+i.replace+'，并按本次选择调整安装范围。'));
+   if(i.note)box.append(hint(i.note));
+   const issue=el('p','ad-error');
+   const selectTarget=select(Object.fromEntries(i.targets.map(t=>[t,targets[t]])),i.targets[0],check);
+   selectTarget.setAttribute('aria-label','安装范围');
+   const apply=button(i.replace?'确认更新':'确认安装',()=>change('addon-apply',i,selectTarget.value),'h-main');
+   function check(){
+     const selected=selectTarget.value==='both'?['client','server']:[selectTarget.value];
+     const messages=[i.error,...selected.flatMap(t=>i.issues[t]||[])].filter(Boolean);
+     issue.textContent=messages.join('；');issue.hidden=!messages.length;
+     apply.disabled=messages.length>0;
+   }
+   check();
+   box.append(issue,row(selectTarget,apply,button('丢弃',()=>change('addon-discard',i))));
+   return box;
+ }
+ function draw(data){
+   current=data;
+   info.textContent='附加资源第 '+data.revision+' 版 · 已发布 '+data.items.length+' 项 · 待确认 '+data.drafts.length+' 项';
+   drafts.replaceChildren();
+   if(data.drafts.length)drafts.append(el('h4','','待确认'),...data.drafts.map(draft));
+   installed.replaceChildren(...data.items.map(i=>div('ad-item',line(b(i.title),el('span','ad-pill',targets[i.target]),
+      button('撤回',()=>change('addon-remove',i),'h-danger')),meta(i))));
+ }
+ function reload(){
+   return run('正在核对清单…',async()=>{
+     const data=await api('addon-list');
+     if(active()){draw(data);status.textContent='';}
+   });
+ }
+ async function stage(files){
+   if(!files.length)return;
+   return run('正在检查文件…',async()=>{
+     let count=0;const errors=[];
+     for(const f of files){
+       if(!active())return;
+       const remote=!!f.project;
+       status.textContent=(remote?'正在从 Modrinth 下载并校验 ':'正在上传并识别 ')+f.name+'…';
+       try{
+         if(f.size>96*1024**2||!f.size)throw Error('文件须大于 0，且不超过 96 MiB。');
+         const data=remote?await api('addon-fetch',{project:f.project,version:f.version})
+            :await api('addon-upload',f);
+         if(active()){draw(data);count++;}
+       }catch(e){errors.push(f.name+' · '+error(e));}
+     }
+     if(!active())return;
+     status.textContent=(count?'已暂存 '+count+' 项，请核对下方的版本和安装范围。':'')+errors.join('；');
+     if(count&&!errors.length){shelf.open=false;status.scrollIntoView({block:'nearest'});}
+   });
+ }
+ async function versions(p,box){
+   const data=await api('addon-versions',{project:p.id});
+   if(!box.isConnected)return;
+   if(!data.versions.length){box.replaceChildren(hint('没有可用的 26.4 版本。'));return;}
+   const list=select(Object.fromEntries(data.versions.map(v=>[v.id,(channel[v.channel]||v.channel)+' · '+v.version])),
+     data.versions[0].id,showVersion);
+   const detail=hint('');list.setAttribute('aria-label','选择版本');
+   const selected=()=>data.versions.find(v=>v.id===list.value);
+   function showVersion(){const v=selected();detail.textContent=v.name+' · '+bytes(v.size);}
+   showVersion();
+   box.replaceChildren(row(list,button('加入待确认',()=>stage([{...selected(),project:p.id,version:list.value}]),'h-main')),detail);
+ }
+ async function search(offset){
+   const n=++searchId,category=kind.value,q=query.value.trim();
+   searchStatus.textContent='正在搜索 Modrinth…';results.replaceChildren();
+   try{
+     const data=await api('addon-search',{query:q,kind:category,offset});
+     if(n!==searchId||!active()||category!==kind.value)return;
+     searchStatus.textContent=data.rows.length?'Modrinth · 26.4 · 第 '+(offset/8+1)+' 页':'没有匹配的 26.4 资源，可换用英文名称或直接上传。';
+     for(const p of data.rows){
+       const detail=div('ad-versions');
+       const pick=button('选择版本',async()=>{
+         detail.replaceChildren(hint('正在查询版本…'));
+         try{await versions(p,detail);}catch(e){detail.replaceChildren(hint(error(e)));}
+       });
+       const source=el('a','',p.title+' ↗');
+       source.href='https://modrinth.com/'+(p.project_type==='mod'?'mod':'resourcepack')+'/'+encodeURIComponent(p.id);
+       source.target='_blank';source.rel='noopener noreferrer';
+       results.append(div('ad-item',line(source,pick),hint(p.author+' · '+p.downloads.toLocaleString('zh-CN')+' 次下载'),hint(p.desc),detail));
+     }
+     if(offset||data.more)results.append(row(offset?button('上一页',()=>search(offset-8)):null,data.more?button('下一页',()=>search(offset+8)):null));
+   }catch(e){if(n===searchId)searchStatus.textContent=error(e);}
+ }
+ drop.onclick=()=>file.click();
+ file.onchange=()=>{stage(Array.from(file.files));file.value='';};
+ for(const event of ['dragenter','dragover','dragleave','drop'])drop.addEventListener(event,e=>{
+   e.preventDefault();e.stopPropagation();
+   drop.classList.toggle('ad-over',event==='dragenter'||event==='dragover');
+   if(event==='drop')stage(Array.from(e.dataTransfer.files));
+ });
+ panel.replaceChildren(line(el('h3','','模组与材质包'),button('刷新列表',reload)),info,
+   hint('仅管理看板添加的资源。客户端由启动器同步，材质包默认关闭。服务端模组需重启才生效。'),
+   shelf,status,drafts,installed);
+ panel.refreshAddons=reload;
+ reload();
+}
+
 async function admin(){
  view.append(hint('正在读取管理信息…'));
  try{
@@ -1061,7 +1220,7 @@ async function admin(){
   view.replaceChildren();
   const code=div('h-card');code.hidden=true;
   const reload=button('刷新',()=>show('admin'));
-  view.append(section('服务器管理',line(hint('仅服主可用。管理授权有效期为 15 分钟，过期后可在这里重新授权。'),reload),
+  view.append(section('服务器管理',line(hint('仅服主可用。管理授权从设备验证通过起有效 1 小时，过期后可在这里重新授权。'),reload),
     form([words],'发布公告',async()=>{if(confirm('发到游戏聊天和公告栏？'))await save('notice',{text:words.value},'公告已发出');}),
     line(b(a.maintenance?'已预约维护':'无人维护'),button(a.maintenance?'取消维护':'预约安全重启',()=>{
       if(confirm(a.maintenance?'取消排队中的重启？':'连续无人 60 秒后先备份，再确认无人并重启，确定安排？'))return save(a.maintenance?'cancel':'schedule',{},a.maintenance?'已取消':'已预约无人重启');
@@ -1069,6 +1228,7 @@ async function admin(){
     hint('正常手动停服会保持关闭。异常退出时守护器会在 10 分钟内最多尝试 3 次。')));
   const archives=div('h-section');archives.id='hub-backups';
   view.append(archives);mountBackups(archives,a.backups);
+  const addons=div('h-section');addons.id='hub-addons';view.append(addons);mountAddons(addons);
   if(a.construction){
    const area=div('h-section');area.id='hub-construction';view.append(area);
    renderConstruction(area,a);

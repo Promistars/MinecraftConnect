@@ -15,6 +15,7 @@ ATLAS=STATE/'atlas'
 DATA=HOME/'community'
 RECOVERY=Path('/run/friendsmc-recovery.json')
 OWNER='ExampleOwner'
+ADMIN_TTL=3600
 HEADERS=dict(auth.HEADERS)
 TRACKS=('线路一','线路二','线路三')
 admin_lock=asyncio.Lock()
@@ -52,7 +53,7 @@ def identity(request,privileged=False):
     who=auth.owner(digest)
     if privileged:
         if who!=OWNER:raise web.HTTPForbidden()
-        if auth.sessions[key][1]-time.monotonic()<43200-900:
+        if auth.sessions[key][1]-time.monotonic()<=auth.SESSION_TTL-ADMIN_TTL:
             raise web.HTTPForbidden(text='管理授权已过期，请在联机工具里按 K 重新授权。')
     return who
 
@@ -471,6 +472,25 @@ async def handle(request):
         return web.FileResponse(WEB/('community.'+op),headers={'Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'})
     if not get and request.headers.get('Origin')!=auth.ORIGIN:raise web.HTTPForbidden()
     if request.headers.get('Sec-Fetch-Site')=='cross-site':raise web.HTTPForbidden()
+    if op.startswith('addon-'):
+        import addon_store
+        if op in addon_store.DEVICE:
+            return await addon_store.serve(request,op,None,None)
+        if op not in addon_store.ADMIN:raise web.HTTPNotFound()
+        def check_owner():return identity(request,True)
+        check_owner()
+        if get:
+            if op!='addon-list':raise web.HTTPNotFound()
+            return await addon_store.serve(request,op,None,check_owner)
+        require(request.method=='POST' and request.headers.get('X-FriendsMC-Action')=='1' and op!='addon-list')
+        body=None
+        if op!='addon-upload':
+            raw=await request.read()
+            require(len(raw)<4096)
+            try:body=json.loads(raw)
+            except (ValueError,UnicodeError):raise web.HTTPBadRequest()
+            require(isinstance(body,dict))
+        return await addon_store.serve(request,op,body,check_owner)
     who=identity(request,op in ('admin','backups','traffic','traffic-sync','routes','issue','revoke','role','construction','backup','restore','schedule','cancel','notice'))
     if get:
         if op=='state':
