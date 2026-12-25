@@ -1,4 +1,5 @@
 from pathlib import Path as P
+from ore_pack import write_pack
 import os,sys,json,zipfile,subprocess,tempfile,hashlib
 app=P(__file__).resolve().parent
 g=P(sys.argv[1]).resolve()
@@ -16,9 +17,20 @@ def make(path,package,names,identity,java_files,extra=None):
  mixins=dict(required=True,package=package,compatibilityLevel="JAVA_25",client=names,injectors={'defaultRequire':1})
  if extra:extra(meta,mixins)
  with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
+  meta['entrypoints']={'client':['xyz.friendsmc.ore.OrePack']}
+  write_pack(z)
   z.writestr('fabric.mod.json',json.dumps(meta));z.writestr(identity+'.mixins.json',json.dumps(mixins))
   for p in classes.rglob('*.class'):z.write(p,p.relative_to(classes))
  print(sha(path))
 with tempfile.TemporaryDirectory() as folder:
  s=P(folder)
- make(app/'friendsmc-layers.jar','xyz.friendsmc.layers',['SkinProfileMixin','ProfileKeysMixin'],'friendsmc_layers',[app/'SkinProfileMixin.java',app/'ProfileKeysMixin.java'])
+ api=P(sys.argv[3])
+ with zipfile.ZipFile(api) as outer:
+  deps=[]
+  for name in outer.namelist():
+   if name.startswith('META-INF/jars/') and name.endswith('.jar'):
+    jar=s/P(name).name
+    jar.write_bytes(outer.read(name))
+    deps.append(jar)
+ cp+=os.pathsep+os.pathsep.join(map(str,deps))
+ make(app/'friendsmc-layers.jar','xyz.friendsmc.layers',['SkinProfileMixin','ProfileKeysMixin'],'friendsmc_layers',[app/'SkinProfileMixin.java',app/'ProfileKeysMixin.java',app/'OrePack.java'])
