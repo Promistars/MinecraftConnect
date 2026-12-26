@@ -403,6 +403,7 @@ function news(){
    return div('h-card',b(title),el('p','',body),link);
  };
  view.append(div('h-grid',
+  guide('聊天发图与历史记录','启动器 2.0.12.0 · 整合包 v14。按 T 打开聊天框，粘贴截图即可发送。重进后向上滚动查看近期公聊。','#chat-guide','查看发图步骤和隐私说明'),
   guide('启动器更新','重新打开平时使用的 EXE，等更新完成再进服。新版会保留上一版备份。','#mods-guide','查看更新步骤'),
   guide('背包整理与交易','背包整理已改用 Inventory Profiles Next。首次交易前，可在村民交易界面按 C 刷新。','#mod-tips','查看游戏快捷键'),
   guide('假人挂机','把食物放在假人普通背包。饥饿值降到 16 或以下会自动进食，随后继续原动作。','#survival-guide','查看假人和墓碑说明')));
