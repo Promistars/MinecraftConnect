@@ -28,7 +28,7 @@ partial class MinecraftConnect {
         public static string[][] ListMods(string game){
             var catalog=LocalCatalog();
             var plan=InspectMods(catalog,Path.Combine(game,"mods"));
-            return catalog.Items.Select(m=>new[]{m.Name,plan.Installed.Contains(m.Id)?"已安装":plan.Disabled.Contains(m.Id)?"已禁用":"待补装"}).Concat(ExtraRows(game)).ToArray();
+            return catalog.Items.Select(m=>new[]{m.Name,plan.Installed.Contains(m.Id)?"已安装":plan.Disabled.Contains(m.Id)?"已禁用":"待补装",m.Id}).Concat(ExtraRows(game)).ToArray();
         }
         public static void CheckGame(string dir){if(Directory.Exists(dir))CheckWritableInstance(dir);}
         // .NET Framework can block inside a proxy CONNECT even after Abort().
@@ -213,7 +213,10 @@ partial class MinecraftConnect {
         T Get<T>(string name) where T:class {return (T)win.FindName(name);}
         TextBlock Label(string id){return Get<TextBlock>(id);}
         Button Btn(string id){return Get<Button>(id);}
-        void Visible(string id,bool show){Get<FrameworkElement>(id).Visibility=show?Visibility.Visible:Visibility.Collapsed;}
+        void Visible(string id,bool show){
+            Get<FrameworkElement>(id).Visibility=show?Visibility.Visible:Visibility.Collapsed;
+            if(id=="Picker"||id=="Binding")UpdateAccess();
+        }
         void On(string id,Action f){Btn(id).Click+=(s,e)=>{try{f();}catch(Exception ex){Error(ex);}};}
         void Error(Exception ex){
             string message=ex.GetBaseException().Message;
@@ -221,11 +224,10 @@ partial class MinecraftConnect {
             MessageBox.Show(win,message,"FriendsMC",MessageBoxButton.OK,MessageBoxImage.Information);
         }
         void State(string title,string text){
-            Label("Status").Text=title;Label("Status").ToolTip=title;Label("Detail").Text=text;Label("Detail").ToolTip=text;
+            Label("Status").Text=title;Label("Status").ToolTip=title;Label("Detail").Text=text;Label("Detail").ToolTip=text;StatusIcon();
         }
         public void BeginStartup(bool web,OriginalLauncher original){
-            var panel=(UIElement)win.Content;
-            panel.IsEnabled=false;
+            updating=true;UpdateAccess();
             var bar=Get<ProgressBar>("Progress");
             bar.IsIndeterminate=true;
             Visible("Progress",true);
@@ -236,7 +238,7 @@ partial class MinecraftConnect {
                 win.ContentRendered-=rendered;
                 try{
                     string notice=await Task.Run(()=>CheckRelease(!IsUpdateCopy(),text=>{
-                        win.Dispatcher.InvokeAsync(()=>{if(!exit && !panel.IsEnabled)State("启动器更新",text);});
+                        win.Dispatcher.InvokeAsync(()=>{if(!exit && updating)State("启动器更新",text);});
                     }));
                     if(exit)return;
                     if(StartCached(web?"--web-start "+WebLaunchUri:"")){win.Close();return;}
@@ -247,14 +249,14 @@ partial class MinecraftConnect {
                     }
                     // Repair old console registrations as soon as the GUI starts,
                     // even when the user has not bound a device or joined a game.
-                    EnableWebLaunch();
+                    RegisterProtocol();
                     await Task.Run(()=>OriginalLauncher.Maintain());
                     if(exit)return;
                     State(ready,notice??detail);
                 }catch(Exception){
                     if(!exit)State(ready,"网页唤起登记失败。可在设置中重新启用。");
                 }finally{
-                    if(!exit){bar.IsIndeterminate=false;Visible("Progress",false);panel.IsEnabled=true;}
+                    if(!exit){bar.IsIndeterminate=false;Visible("Progress",false);updating=false;UpdateAccess();StatusIcon();}
                 }
             };
             win.ContentRendered+=rendered;
@@ -277,16 +279,17 @@ partial class MinecraftConnect {
         int Memory {get{return (int)Get<Slider>("Ram").Value*1024;}}
         void SaveSettings(){SaveLocation(root,versionDir,dataDir);}
         void Meta(){
-            Label("Meta").Text="Fabric  0.20.1     /     "+Pcl.Revision+"     /     Java 25  ·  "+Memory/1024+" GiB";
-            Label("Version").Text="FRIENDSMC    "+Build;
-            Label("RamLabel").Text="最大游戏内存    "+(Memory/1024)+" GiB";
+            Label("Meta").Text="Fabric 0.20.1      /      "+Pcl.Revision+"      /      Java 25  ·  "+Memory/1024+" GiB";
+            Label("Version").Text="启动器  "+Build;
+            Label("RamValue").Text=(Memory/1024)+" GiB";
             Label("Nickname").Text=player??"绑定设备";
+            Label("Nickname").ToolTip=player;
             Get<TextBox>("Location").Text=Instance;
             Get<TextBox>("Location").ToolTip=Instance;
             Visible("ResetGame",External);
             Label("LocationTitle").Text=External?"已有版本  ·  "+Path.GetFileName(versionDir):"独立游戏目录";
             Label("LocationNote").Text=(External?"沿用原存档、模组和设置。":"")+"自动复用可用的本机 Java 25。缺少的运行文件保存在 "+root;
-            Label("Hint").Text=External?"已关联   ·   "+Path.GetFileName(versionDir):"启动时先校验本地文件，按需补齐";
+            Label("Hint").Text=External?"已关联   ·   "+Path.GetFileName(versionDir):"启动时自动检查并补齐游戏和模组";
             Label("Hint").ToolTip=Instance;
             Label("ActionText").Text=playing?"游戏运行中":player==null?"绑定并进服":"一键进服";
             Visible("Copy",address!=null);Visible("Connect",address==null);
@@ -296,30 +299,24 @@ partial class MinecraftConnect {
             Btn("Account").IsEnabled=!busy&&!playing&&address==null;
             Btn("Closet").IsEnabled=!busy && player!=null;
             Get<Slider>("Ram").IsEnabled=!busy&&!playing;
+            Visible("KeyP",!playing&&!busy);StatusIcon();
         }
         void Switch(string page){
             foreach(var n in new[]{"Hero","Mods","Config"}){
                 Visible(n,n==page);
                 var b=Btn(n=="Hero"?"HomeTab":n+"Tab");
-                b.Background=n==page?new SolidColorBrush(Color.FromRgb(39,56,65)):Brushes.Transparent;
-                b.Foreground=n==page?new SolidColorBrush(Color.FromRgb(136,239,196)):Brushes.LightSteelBlue;
+                b.Tag=n==page?"active":null;
+                System.Windows.Automation.AutomationProperties.SetItemStatus(b,n==page?"当前页面":"");
             }
             if(page=="Mods")ShowMods();
         }
         async void ShowMods(){
             try{
+                int request=++modGeneration;
                 var dir=CheckedInstance();
                 var entries=await Task.Run(()=>Pcl.ListMods(dir));
-                if(dir!=Instance||exit)return;
-                var list=Get<StackPanel>("ModList");list.Children.Clear();
-                Label("ModNote").Text=Pcl.Revision+"   ·   附加资源随服主发布同步，材质包需游戏内启用";
-                foreach(var item in entries){
-                    var row=new DockPanel{Margin=new Thickness(0,0,0,3),Background=new SolidColorBrush(Color.FromRgb(28,39,57))};
-                    var tag=new TextBlock{Text=item[1],Margin=new Thickness(15,10,18,10),Foreground=item[1]=="已安装"?Brushes.Aquamarine:Brushes.PeachPuff};
-                    DockPanel.SetDock(tag,Dock.Right);row.Children.Add(tag);
-                    row.Children.Add(new TextBlock{Text=item[0],Margin=new Thickness(15,10,10,10),TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=item[0]});
-                    list.Children.Add(row);
-                }
+                if(dir!=Instance||exit||request!=modGeneration)return;
+                PopulateMods(entries);
             }catch(Exception ex){if(!exit)Error(ex);}
         }
         void OpenFolder(string path){
@@ -409,22 +406,20 @@ partial class MinecraftConnect {
                 if(!exit){Meta();if(Get<Grid>("Mods").IsVisible)ShowMods();}
             }
         }
-        void InitArt(){
-            var pic=new BitmapImage();pic.BeginInit();pic.CacheOption=BitmapCacheOption.OnLoad;
-            using(var s=typeof(Desktop).Assembly.GetManifestResourceStream("valley.png")){
-                pic.StreamSource=s;pic.EndInit();
-            }
-            Get<Image>("Art").Source=pic;
-            using(var icon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(Desktop).Assembly.Location)){
-                win.Icon=System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon.Handle,Int32Rect.Empty,BitmapSizeOptions.FromEmptyOptions());
-                Get<Image>("Logo").Source=win.Icon;
-            }
+        bool protocolReady;
+        string RegisterProtocol(){
+            string path=EnableWebLaunch();
+            protocolReady=true;
+            return path;
         }
+        // The public homepage never carries a ticket or a device identifier.
+        Action<string> openPage=url=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
         public Desktop(MemoryMappedViewAccessor map,string testDir=null){
             portMap=map;
             using(var s=typeof(Desktop).Assembly.GetManifestResourceStream("Shell.xaml"))win=(Window)XamlReader.Load(s);
-            InitArt();
             var work=SystemParameters.WorkArea;
+            win.MinWidth=Math.Max(320,Math.Min(win.MinWidth,work.Width-12));
+            win.MinHeight=Math.Max(310,Math.Min(win.MinHeight,work.Height-12));
             win.Width=Math.Min(work.Width-12,win.Width);win.Height=Math.Min(work.Height-12,win.Height);
             root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FriendsMC","FriendsMC-26.4");
             int ram=4096;
@@ -436,7 +431,8 @@ partial class MinecraftConnect {
                     if(v.Length==4){versionDir=v[2];dataDir=v[3];}
                 }
             }
-            try{player=ReadPlayer();}catch{player=null;}
+            InitAppearance();
+            if(testDir==null)try{player=ReadPlayer();}catch{player=null;}
             Get<Slider>("Ram").Value=ram/1024;
             Get<Slider>("Ram").ValueChanged+=(s,e)=>{try{Meta();if(testDir==null)SaveSettings();}catch(Exception ex){Error(ex);}};
             On("HomeTab",()=>Switch("Hero"));On("ConfigTab",()=>Switch("Config"));On("ModsTab",()=>Switch("Mods"));
@@ -445,22 +441,35 @@ partial class MinecraftConnect {
             ImportControls();
             On("Folder",()=>OpenFolder(CheckedInstance()));On("Logs",()=>OpenFolder(Path.Combine(CheckedInstance(),"logs")));
             On("Copy",()=>{Clipboard.SetText(address);State("已复制游戏地址",address);});
+            On("Website",()=>{try{openPage("https://mc.example.com/mc"+(protocolReady?"#friendsmc-launcher-ready":""));}catch(Exception e){Error(e);}});
             On("Closet",async()=>{try{await Task.Run(()=>OpenBrowser(true));}catch(Exception e){Error(e);}});
-            On("WebLink",()=>{EnableWebLaunch();State("网页唤起已启用","在 /mc 点击启动或授权即可。");});
+            On("WebLink",()=>{RegisterProtocol();State("网页唤起已启用","在 /mc 点击启动或授权即可。");});
             On("Shortcut",()=>{
-                SaveShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),EnableWebLaunch());
+                SaveShortcut(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),RegisterProtocol());
                 State("桌面快捷方式已创建","以后双击「FriendsMC 启动器」即可直接打开图形界面。");
             });
-            On("Account",()=>Prompt("connect"));On("CancelBind",()=>Visible("Binding",false));
+            On("Account",()=>Prompt("connect"));On("CancelBind",()=>{Get<PasswordBox>("Code").Clear();Visible("Binding",false);});
             On("DoBind",()=>{
                 var pwd=Get<PasswordBox>("Code");var code=pwd.Password.Trim();pwd.Clear();
                 var who=Get<TextBox>("Player").Text.Trim();
                 Visible("Binding",false);Start(afterBind,who,code);
             });
             win.PreviewKeyDown+=(s,e)=>{
-                if(!((UIElement)win.Content).IsEnabled)return;
-                if(Get<Grid>("Binding").IsVisible || Get<Grid>("Picker").IsVisible || System.Windows.Input.Keyboard.Modifiers!=System.Windows.Input.ModifierKeys.None)return;
+                if(updating||System.Windows.Input.Keyboard.Modifiers!=System.Windows.Input.ModifierKeys.None)return;
                 var key=e.Key;
+                if(Get<Grid>("Binding").IsVisible||Get<Grid>("Picker").IsVisible){
+                    if(key==System.Windows.Input.Key.Escape && !Versions.IsDropDownOpen && !Locations.IsDropDownOpen){
+                        Btn(Get<Grid>("Binding").IsVisible?"CancelBind":"CancelPick").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        e.Handled=true;
+                    }
+                    return;
+                }
+                if(Get<TextBox>("ModSearch").IsKeyboardFocusWithin){
+                    if(key==System.Windows.Input.Key.Escape){
+                        Get<TextBox>("ModSearch").Clear();Btn("ModsTab").Focus();e.Handled=true;
+                    }
+                    return;
+                }
                 if(key==System.Windows.Input.Key.C && address!=null){Clipboard.SetText(address);State("已复制游戏地址",address);e.Handled=true;}
                 if(key==System.Windows.Input.Key.K && Btn("Closet").IsEnabled){Btn("Closet").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));e.Handled=true;}
                 if(key==System.Windows.Input.Key.P && Btn("Launch").IsEnabled){Request("play");e.Handled=true;}
@@ -472,7 +481,7 @@ partial class MinecraftConnect {
                 if((busy||playing)&&MessageBox.Show(win,playing?"关闭启动器会断开当前联机，仍要关闭吗？":"当前操作尚未完成，确定退出吗？","FriendsMC",MessageBoxButton.YesNo)!=MessageBoxResult.Yes){e.Cancel=true;return;}
                 exit=true;timer.Stop();if(stop!=null)stop.Cancel();if(listener!=null)listener.Stop();
             };
-            Meta();Switch("Hero");State(player==null?"欢迎来到 FriendsMC":"准备就绪",External?"已有游戏    ·    "+Instance:"自动选线    ·    本地直连优先，支持多线路热备");
+            Meta();Switch("Hero");State(player==null?"欢迎来到 FriendsMC":"准备就绪",External?"已有游戏    ·    "+Instance:player==null?"首次进服请准备好服主发来的邀请码。":"自动选线    ·    本地直连优先，支持多线路热备");
         }
     }
     [STAThread]

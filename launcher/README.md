@@ -1,4 +1,4 @@
-# Windows 独立启动器 2.0.12.0
+# Windows 独立启动器 2.0.13.0
 
 这是独立启动器的公开源码快照。历史版本按 launcher-v 加四段版本号打标签。仓库根目录保留早期联机工具及网关示例，两套客户端请分开构建。
 
@@ -14,7 +14,7 @@
 
 使用自己的服务域名、线路地址、SSH 主机公钥和 TLS 证书指纹替换示例值。使用独立的更新签名身份，重新生成公钥与模组清单。自建网关需与对应版本的线路协议一致。
 
-快照只保留源码、构建脚本和依赖许可。运行库清单可用 Standalone/freeze.py 从自己的已校验实例生成。背景由 Standalone/valley.py 生成，皮肤适配、F8 快捷键和内置矿透材质包由 Standalone/build_layers.py 构建，依次传入游戏运行库目录、ECJ 编译器和当前整合包的 Fabric API JAR。另需准备图标、压缩库和与构建脚本匹配的资源。可执行文件、游戏与模组文件、部署配置、签名材料和用户数据均未包含。
+快照保留源码、构建脚本、界面素材和依赖许可。运行库清单可用 Standalone/freeze.py 从自己的已校验实例生成。皮肤适配、F8 快捷键和内置矿透材质包由 Standalone/build_layers.py 构建，依次传入游戏运行库目录、ECJ 编译器和当前整合包的 Fabric API JAR。另需准备压缩库和与构建脚本匹配的资源。可执行文件、游戏与模组文件、部署配置、签名材料和用户数据均未包含。
 
 Standalone/OriginalLauncher.cs 负责原路径升级。历史版本清单从空文件开始，由自建版本签名时写入。请在独立测试目录里运行升级测试。
 
@@ -25,3 +25,7 @@ Standalone/OriginalLauncher.cs 负责原路径升级。历史版本清单从空�
 客户端只走游戏服务器直传。服务端和客户端都阻止视频上传，单张图片上限 2 MiB。公聊保存最近 500 条，每次加入最多补发 100 条。本机缓存按服务器和玩家身份分开。附件池最多 256 MiB，到期清理。
 
 使用 Java 25 环境运行 `python ops/chat/build_policy.py <运行库目录> <ECJ文件> <Chat Upgrade 2.4.0的JAR> Standalone/chat-policy.jar`。启动器内嵌生成的组件。独立服务端也要放入该组件和同版本 Chat Upgrade，并将 ops/chat/server-media.json.example 复制为 config/chat-upgrade/server-media.json。运行期间生成的图片、聊天记录及账号数据不要提交。
+
+## 桌面界面
+
+Standalone/Appearance.cs 管理日夜配色、全窗口自绘标题栏及模组搜索。风车日景和夜景、草地方块图标均在构建时嵌入程序。点击地球图标在默认浏览器打开公开首页，衣柜按钮和 K 键仍使用独立的一次性授权。日夜偏好保存在用户本机，网页独立保存偏好。公开版使用示例字标。
