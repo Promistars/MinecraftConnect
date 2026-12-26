@@ -140,7 +140,7 @@ async function update(force=false,authArea=''){
    }else show('admin');
   }
   else if(tab==='world')drawmap();
-  else if(tab==='admin' && $('hub-backups') && !$('hub-reauth')){
+  else if(!root.hidden && tab==='admin' && $('hub-backups') && !$('hub-reauth')){
    const panel=$('hub-backups'),meter=$('hub-traffic'),rev=meter?.revision;
    const result=await api('admin');
    if(member===active && panel.isConnected)meter?.paintMeter(result.traffic,rev);
@@ -251,7 +251,7 @@ function world(){
  let raf,drag,warmTimer;
  function warm(){
   const network=navigator.connection;
-  if(document.hidden||!canvas.isConnected||network?.saveData||['slow-2g','2g'].includes(network?.effectiveType))return;
+  if(root.hidden||document.hidden||!canvas.isConnected||network?.saveData||['slow-2g','2g'].includes(network?.effectiveType))return;
   // Warm only the next viewport, prioritizing the matching Nether level.
   const other=Object.keys(maps).filter(id=>id!==layer);
   other.sort((a,b)=>Number(cameraKey(b)===camera)-Number(cameraKey(a)===camera));
@@ -403,7 +403,8 @@ function news(){
    return div('h-card',b(title),el('p','',body),link);
  };
  view.append(div('h-grid',
-  guide('聊天发图与历史记录','启动器 2.0.12.0 · 整合包 v14。按 T 打开聊天框，粘贴截图即可发送。重进后向上滚动查看近期公聊。','#chat-guide','查看发图步骤和隐私说明'),
+  guide('日景与夜景','启动器 2.0.13.0 和网页均可切换风景。使用顶部导航打开生存手册和皮肤衣柜，保持同一次授权。','#appearance-guide','查看新界面用法'),
+  guide('聊天发图与历史记录','整合包 v14。按 T 打开聊天框，粘贴截图即可发送。重进后向上滚动查看近期公聊。','#chat-guide','查看发图步骤和隐私说明'),
   guide('启动器更新','重新打开平时使用的 EXE，等更新完成再进服。新版会保留上一版备份。','#mods-guide','查看更新步骤'),
   guide('背包整理与交易','背包整理已改用 Inventory Profiles Next。首次交易前，可在村民交易界面按 C 刷新。','#mod-tips','查看游戏快捷键'),
   guide('假人挂机','把食物放在假人普通背包。饥饿值降到 16 或以下会自动进食，随后继续原动作。','#survival-guide','查看假人和墓碑说明')));
@@ -469,7 +470,7 @@ function mountBackups(panel,initial){
  const busy=()=>posted||!report||report.restoring||['waiting','running'].includes(report.state);
  function schedule(ms){
   clearTimeout(next);
-  if(valid()&&!document.hidden)next=setTimeout(refresh,ms);
+  if(valid()&&!root.hidden&&!document.hidden)next=setTimeout(refresh,ms);
  }
  function close(){
   if(modal){modal.close();modal.remove();modal=null;}
@@ -551,7 +552,7 @@ function mountBackups(panel,initial){
   close();schedule(4000);
  }
  async function refresh(){
-  if(!valid()||posted)return;
+  if(!valid()||posted||root.hidden)return;
   const n=++seq;clearTimeout(next);
   try{
    const data=await api('backups');
@@ -575,7 +576,7 @@ function mountBackups(panel,initial){
   }
  }
  function visible(){if(!document.hidden)refresh();}
- const clock=setInterval(()=>{if(valid()&&!document.hidden&&report&&(report.restoring||busy()))display();},1000);
+ const clock=setInterval(()=>{if(valid()&&!root.hidden&&!document.hidden&&report&&(report.restoring||busy()))display();},1000);
  document.addEventListener('visibilitychange',visible);
  panel.reloadBackups=()=>{++seq;refresh();};
  panel.pauseBackups=()=>{++seq;clearTimeout(next);close();};
@@ -1128,7 +1129,7 @@ function mountPlayerSettings(panel,area,initial){
  function schedule(delay){clearTimeout(timer);if(!disposed)timer=setTimeout(refresh,delay);}
  function invalidate(){seq++;schedule(2200);}
  async function refresh(){
-  if(!alive()||document.hidden||submitting)return;
+  if(!alive()||root.hidden||document.hidden||submitting)return;
   clearTimeout(timer);
   const n=++seq;
   try{
@@ -1346,6 +1347,15 @@ async function admin(){
   const stopOther=clean;clean=()=>{people.disposePlayers();stopOther();};
  }catch(e){if(tab==='admin' && state?.admin && !$('hub-reauth'))view.replaceChildren(hint(e.message),button('重试',()=>show('admin')));}
 }
+document.addEventListener('friendsmc-page',()=>{
+ if(!member||root.hidden||document.hidden)return;
+ if(tab==='world')drawmap();
+ if(tab==='admin'&&!$('hub-reauth')){
+  $('hub-backups')?.reloadBackups?.();
+  $('hub-permissions')?.reloadPlayers?.();
+ }
+ if(Date.now()-last>10000)update();
+});
 document.addEventListener('friendsmc-locked',lock);
 document.addEventListener('friendsmc-authorized',e=>{
  member=e.detail;

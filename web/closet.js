@@ -8,7 +8,17 @@
   if (ticket) history.replaceState(null,'','/mc#community');
   let items = [], chosen, local, busy = false, viewer, library, selection = 0, owner;
   const heading=document.querySelector('.closet-head'), login=el('hub-login');
-  let member=null, checking=false;
+  let member=null, checking=false, waitingShelf=null;
+  const wardrobeOpen=()=>!document.hidden&&!el('community').hidden;
+  function wardrobeVisibility(){
+    if(viewer)viewer.renderPaused=!wardrobeOpen()||!member;
+    if(!wardrobeOpen()||!member||busy||!waitingShelf)return;
+    const shelf=waitingShelf;
+    waitingShelf=null;
+    if(shelf.member===member)loadCloset(shelf.data);
+  }
+  document.addEventListener('friendsmc-page',wardrobeVisibility);
+  document.addEventListener('visibilitychange',wardrobeVisibility);
   const endpoint = op => '/mc?closet=' + op;
   async function api(op, body) {
     const active=member;
@@ -52,6 +62,7 @@
       if (!viewer) {
         const canvas = el('skin-preview');
         viewer = new skinview3d.SkinViewer({canvas,width:canvas.clientWidth||220,height:canvas.clientHeight||280});
+        viewer.renderPaused=!wardrobeOpen();
         viewer.controls.enablePan = false;
         viewer.controls.enableZoom = false;
         viewer.playerObject.rotation.y = -.32;
@@ -60,6 +71,7 @@
         }).observe(canvas);
       }
       await viewer.loadSkin(img,{model:type==='slim'?'slim':'default'});
+      if(token!==selection||!member)return;
       el('preview-hint').textContent = '拖动旋转 · '+(type==='slim'?'细臂':'宽臂');
     } catch { el('preview-hint').textContent = '预览加载失败，请开启浏览器硬件加速并刷新'; }
   }
@@ -103,7 +115,7 @@
     if (busy) return;
     busy=true; sync(); notice('');
     try { await fn(); } catch(e) { if(member)notice(e.message); }
-    finally {busy=false;sync();}
+    finally {busy=false;sync();wardrobeVisibility();}
   }
   file.onchange=()=>run(async()=>{
     const upload=file.files[0];
@@ -185,7 +197,6 @@
   // One verified identity drives both panels. Data failures never start a pairing.
   function memberUI(active) {
     el('hub-locked').hidden=active;
-    el('member-join').hidden=active;
     el('to-closet').hidden=heading.hidden=!active;
     login.textContent='用联机工具授权';
     login.disabled=false;
@@ -193,7 +204,8 @@
     el('hub-who').textContent=el('closet-user').textContent;
   }
   function lock(reason='登录已过期或设备已换绑，请重新授权。') {
-    member=null;
+    member=waitingShelf=null;
+    if(viewer)viewer.renderPaused=true;
     if (pending)endAuth(pending);
     memberUI(false);
     el('hub-auth-status').textContent=reason;
@@ -220,6 +232,13 @@
     memberUI(true);
     el('hub-auth-status').textContent='';
     document.dispatchEvent(new CustomEvent('friendsmc-authorized',{detail:member}));
+    // Keep one login, but do not fetch the skins or start WebGL on unrelated pages.
+    waitingShelf=null;
+    if(!wardrobeOpen()&&!owner&&!data.job?.running){
+      waitingShelf={member,data:data.items?data:null};
+      return;
+    }
+    if(viewer)viewer.renderPaused=!wardrobeOpen();
     return loadCloset(data.items?data:null);
   }
   async function checkSession(usingTicket=false) {
@@ -316,59 +335,7 @@
     beginAuth(btn);
   });
   window.addEventListener('pagehide',()=>{if(pending)endAuth(pending);});
-  // K points to the wardrobe itself, below both the map and the player list.
-  // A native smooth scroll would keep aiming at the old, collapsed layout.
-  function pinLanding(target) {
-    const events=new AbortController();
-    const html=document.documentElement, previous=html.style.scrollBehavior;
-    html.style.scrollBehavior='auto';
-    let ready=false,frame=0;
-    function place(){
-      // Preview images or an outstanding skin signature can finish much later.
-      if(events.signal.aborted || (!ready && !member))return;
-      const delta=(member?target:el('hub')).getBoundingClientRect().top-12;
-      if(Math.abs(delta)>=1)window.scrollBy({top:delta,behavior:'instant'});
-    }
-    const observer=new ResizeObserver(place);
-    const deadline=setTimeout(stop,30000);
-    function stop(){
-      if(events.signal.aborted)return;
-      events.abort();observer.disconnect();clearTimeout(deadline);cancelAnimationFrame(frame);
-      html.style.scrollBehavior=previous;
-    }
-    for(const type of ['wheel','touchstart','pointerdown','keydown','hashchange','pagehide']){
-      window.addEventListener(type,stop,{signal:events.signal,capture:true,passive:true});
-    }
-    for(const node of [el('hub'),document.querySelector('.roster'),panel,document.body])observer.observe(node);
-    const loaded=document.readyState==='complete'?Promise.resolve():
-      new Promise(resolve=>window.addEventListener('load',resolve,{once:true,signal:events.signal}));
-    const rendered=new Promise(resolve=>{
-      document.addEventListener('friendsmc-locked',resolve,{signal:events.signal});
-      document.addEventListener('friendsmc-handbook-ready',event=>{
-        if(!ticket||event.detail==='ticket')resolve();
-      },{signal:events.signal});
-    });
-    return auth=>{
-      Promise.resolve(auth).finally(()=>{ready=true;place();});
-      Promise.allSettled([auth,rendered,loaded,document.fonts.ready]).then(()=>{
-        if(events.signal.aborted)return;
-        frame=requestAnimationFrame(()=>{place();frame=requestAnimationFrame(()=>{place();stop();});});
-      });
-    };
-  }
-  const destination=ticket?heading:
-    location.hash==='#community'?el('community'):location.hash==='#hub'?el('hub'):null;
-  const landing=destination && pinLanding(destination);
   // Both deferred scripts must be ready before dispatching the first identity.
-  document.addEventListener('DOMContentLoaded',()=>{
-    const auth=checkSession(!!ticket);
-    if(landing)landing(auth);
-  },{once:true});
+  document.addEventListener('DOMContentLoaded',()=>checkSession(!!ticket),{once:true});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!member)checkSession();});
-  document.addEventListener('click',event=>{
-    if(!member && event.target.closest('a[href="#community"]')){
-      event.preventDefault();
-      el('hub').scrollIntoView();
-    }
-  });
 })();
