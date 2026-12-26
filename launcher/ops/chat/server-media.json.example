@@ -1,0 +1,23 @@
+{
+  "enabled": true,
+  "storageMode": "DISK",
+  "maxSingleBytes": 2097152,
+  "maxChunkBytes": 32768,
+  "maxTotalBytes": 268435456,
+  "ttlSeconds": 604800,
+  "uploadTimeoutSeconds": 30,
+  "maxPendingUploadsPerPlayer": 2,
+  "maxPendingUploadsGlobal": 16,
+  "maxPendingBytesPerPlayer": 4194304,
+  "maxPendingBytesGlobal": 33554432,
+  "maxStructuredMessagesPer10Seconds": 8,
+  "maxUploadPacketsPer10Seconds": 512,
+  "maxMediaRequestsPer10Seconds": 32,
+  "maxAttachmentWritesPerMinute": 20,
+  "maxHistoryRequestsPerMinute": 6,
+  "allowExternalAttachmentUrls": false,
+  "chatHistoryEnabled": true,
+  "chatHistoryMaxMessages": 500,
+  "chatHistoryReplayLimit": 100,
+  "diskFolderName": "server-media-store"
+}

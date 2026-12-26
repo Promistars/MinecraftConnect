@@ -1,4 +1,4 @@
-# Windows 独立启动器 2.0.11.0
+# Windows 独立启动器 2.0.12.0
 
 这是独立启动器的公开源码快照。历史版本按 launcher-v 加四段版本号打标签。仓库根目录保留早期联机工具及网关示例，两套客户端请分开构建。
 
@@ -19,3 +19,9 @@
 Standalone/OriginalLauncher.cs 负责原路径升级。历史版本清单从空文件开始，由自建版本签名时写入。请在独立测试目录里运行升级测试。
 
 原地更新验证成功后，仅保留对应启动文件的上一版备份。更新缓存只清理名称和摘要都能验证的旧副本。无法识别或正在使用的文件会保留。
+
+## 聊天与截图
+
+客户端只走游戏服务器直传。服务端和客户端都阻止视频上传，单张图片上限 2 MiB。公聊保存最近 500 条，每次加入最多补发 100 条。本机缓存按服务器和玩家身份分开。附件池最多 256 MiB，到期清理。
+
+使用 Java 25 环境运行 `python ops/chat/build_policy.py <运行库目录> <ECJ文件> <Chat Upgrade 2.4.0的JAR> Standalone/chat-policy.jar`。启动器内嵌生成的组件。独立服务端也要放入该组件和同版本 Chat Upgrade，并将 ops/chat/server-media.json.example 复制为 config/chat-upgrade/server-media.json。运行期间生成的图片、聊天记录及账号数据不要提交。

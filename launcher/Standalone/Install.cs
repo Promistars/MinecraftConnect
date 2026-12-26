@@ -185,11 +185,11 @@ partial class MinecraftConnect {
             return "\""+s+"\"";
         }
         // Private launcher component, outside the user's mods folder.
-        string LayerBridge(){
-            using(var stream=typeof(Install).Assembly.GetManifestResourceStream("friendsmc-layers.jar"))
+        string EmbeddedMod(string resource,string prefix){
+            using(var stream=typeof(Install).Assembly.GetManifestResourceStream(resource))
             using(var sha=SHA256.Create()){
                 string hash=BitConverter.ToString(sha.ComputeHash(stream)).Replace("-","").ToLowerInvariant();
-                string path=Path.Combine(Root,"support","layers-"+hash+".jar");
+                string path=Path.Combine(Root,"support",prefix+"-"+hash+".jar");
                 var f=new Entry{Path=path,Length=(int)stream.Length,Hash=hash};
                 if(!f.Good()){stream.Position=0;Write(f,stream);}
                 return path;
@@ -206,7 +206,8 @@ partial class MinecraftConnect {
             }
             var args=new[]{"-Xmx"+memory+"m","-XX:StackShadowPages=32","--enable-native-access=ALL-UNNAMED","--add-exports","java.base/jdk.internal.misc=ALL-UNNAMED",
                 "-XX:+UnlockDiagnosticVMOptions","-XX:-UseBASE64Intrinsics","-DFabricMcEmu= net.minecraft.client.main.Main ",
-                "-Dfabric.addMods="+String.Join(Path.PathSeparator.ToString(),new[]{LayerBridge()}.Concat(ExtraJars)),
+                "-Djdk.net.unixdomain.tmpdir="+Path.Combine(Root,"support"),
+                "-Dfabric.addMods="+String.Join(Path.PathSeparator.ToString(),new[]{EmbeddedMod("friendsmc-layers.jar","layers"),EmbeddedMod("chat-policy.jar","chat-policy")}.Concat(ExtraJars)),
                 "-cp",cp,"net.fabricmc.loader.impl.launch.knot.KnotClient","--username",player,"--version","26.4",
                 "--gameDir",Game,"--assetsDir",assetsDir,"--assetIndex","36","--uuid",uuid,
                 "--accessToken","0","--offlineDeveloperMode","--versionType","release","--quickPlayMultiplayer",address};
