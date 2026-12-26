@@ -1,6 +1,6 @@
-# 客户端模组清单 v13
+# 客户端模组清单 v14
 
-共 31 项，含前置。下表从已验签的清单提取，仅列出模组标识、文件名和官方项目链接。仓库不分发模组文件。
+共 32 项，含前置。下表从已验签的清单提取，仅列出模组标识、文件名和官方项目链接。仓库不分发模组文件。
 
 | 模组 ID | 文件名 | 项目 |
 |---|---|---|
@@ -35,3 +35,4 @@
 | fabric-language-kotlin | fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar | [Modrinth](https://modrinth.com/project/Ha28R6CL) |
 | libipn | libIPN-fabric-26.4-6.10.0.jar | [Modrinth](https://modrinth.com/project/onSQdWhM) |
 | inventoryprofilesnext | InventoryProfilesNext-fabric-26.4-2.3.9.jar | [Modrinth](https://modrinth.com/project/O7RBXm3n) |
+| chatupgrade | ChatUpgrade-v2.4.0-26.4-fabric.jar | [Modrinth](https://modrinth.com/project/Af5aD8GN) |
