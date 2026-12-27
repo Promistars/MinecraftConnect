@@ -4,8 +4,7 @@
   const file = el('skin-file'), model = el('skin-model'), save = el('skin-save');
   const wear = el('skin-wear'), drop = el('skin-delete');
   const notice = msg => { el('closet-notice').textContent = msg; };
-  const ticket=/^#closet=([0-9a-f]{64})$/.exec(location.hash);
-  if (ticket) history.replaceState(null,'','/mc#community');
+  let initializing=true;
   let items = [], chosen, local, busy = false, viewer, library, selection = 0, owner;
   const heading=document.querySelector('.closet-head'), login=el('hub-login');
   let member=null, checking=false, waitingShelf=null;
@@ -241,11 +240,12 @@
     if(viewer)viewer.renderPaused=!wardrobeOpen();
     return loadCloset(data.items?data:null);
   }
-  async function checkSession(usingTicket=false) {
+  async function checkSession(ticket=null) {
+    const usingTicket=!!ticket;
     if(checking || pending || member)return;
     checking=true;
     try {
-      const data=usingTicket?await api('redeem',ticket[1]):await api('list');
+      const data=usingTicket?await api('redeem',ticket):await api('list');
       if(!data.name)throw Error();
       if(!pending && !member)await authorized(usingTicket?'ticket':'resume',data);
     } catch(e) {
@@ -336,6 +336,6 @@
   });
   window.addEventListener('pagehide',()=>{if(pending)endAuth(pending);});
   // Both deferred scripts must be ready before dispatching the first identity.
-  document.addEventListener('DOMContentLoaded',()=>checkSession(!!ticket),{once:true});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!member)checkSession();});
+  document.addEventListener('DOMContentLoaded',()=>{initializing=false;checkSession(takeSiteLogin());},{once:true});
+  document.addEventListener('visibilitychange',()=>{if(!initializing&&!document.hidden&&!member)checkSession();});
 })();
