@@ -45,7 +45,7 @@ const takeSiteLogin=(()=>{
      <a class="btn primary" id="launch" href="/mc/download" download="MinecraftConnect.exe"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15"/></svg><span>下载独立启动器</span></a>
      <a class="btn alt" id="alternate" href="friendsmc-mc://launch/" hidden><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 15.1 L14.6 9.5 M8.1 10.1 L5.5 12.7 A4.3 4.3 0 1 0 11.4 18.7 L14 16 M10 8 L12.6 5.3 A4.3 4.3 0 1 1 18.8 11.2 L16 14"/></svg><span>已装过？直接启动</span></a>
     </div>
-    <p class="platform">Windows 64 位　·　启动器 2.0.15.0　·　整合包 v14</p>
+    <p class="platform">Windows 64 位　·　启动器 2.0.16.0　·　整合包 v14</p>
     <p class="hint" id="launch-status" role="status"></p>
     <button id="remember" hidden>已运行，记住这台电脑</button>
    </div>
@@ -108,10 +108,10 @@ const takeSiteLogin=(()=>{
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
 
-<script defer src="/mc?closet=script&amp;v=10"></script><script defer src="/mc?hub=js&amp;v=24"></script>
+<script defer src="/mc?closet=script&amp;v=10"></script><script defer src="/mc?hub=js&amp;v=25"></script>
 <div class="shell body" data-sheet="library" hidden>
 <section id="guide" aria-labelledby="guide-title">
- <div><div class="guide-stamp" data-guide-version="2026.12.28.2">玩家指南　·　2026.12.28</div><h2 id="guide-title">进服教程</h2></div>
+ <div><div class="guide-stamp" data-guide-version="2026.12.28.3">玩家指南　·　2026.12.28</div><h2 id="guide-title">进服教程</h2></div>
  <div class="guide-find" hidden><label for="guide-search"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.4 A6.8 6.8 0 1 1 3.4 10.4 A6.8 6.8 0 1 1 17 10.4 M15.3 15.3 L21 21"/></svg><span class="sr-only">搜索教程和常见问题</span></label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="搜索教程和常见问题"></div>
  <div id="guide-results" hidden></div>
 </section>
@@ -165,7 +165,7 @@ const takeSiteLogin=(()=>{
 </article>
 <article id="mods-guide">
 <h2>老玩家如何更新</h2>
-<p class="tip"><strong>当前版本</strong>　启动器 2.0.15.0 · 基础整合包 v14（含前置共 32 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
+<p class="tip"><strong>当前版本</strong>　启动器 2.0.16.0 · 基础整合包 v14（含前置共 32 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
 <p><b>先更新启动器</b>　关掉游戏和启动器，联网打开平时使用的 EXE。等窗口下方完成检查，再看右下角版本号。<a href="#terminal-help">旧版弹出黑窗怎么办？</a></p>
 <p><b>再同步模组</b>　点「一键进服」即可自动检查。暂时不进服，可在「模组」页点「检查并补装」。已禁用的项目会保持禁用。手动安装过不同版本的同名模组时，请先核对提示中的文件。</p>
 <p>Modrinth 连续 12 秒没有下载进度、连接失败或校验失败时，启动器会自动尝试本服备用源。保留窗口并等待完成，两个来源都会按同一份签名清单校验。</p>
@@ -184,8 +184,10 @@ const takeSiteLogin=(()=>{
 <p>先在 Litematica 加载投影并定位，背包里备好材料。按 <kbd>M</kbd> + <kbd>C</kbd> 打开配置。建议先用少量方块试放，确认方向和位置后再连续搭建。</p>
 <p><strong>手动精准放置</strong>　打开「轻松放置 - 开关」，对准投影右键。EasyPlaceFixPlus 协助修正朝向，可在投影设置的 EasyPlace+ 入口调整。服务器提供 Servux 精准放置协议，协议版本可选 v3。</p>
 <p><strong>投影打印机四改版 · 1.2.0</strong>　加载并定位投影，备好材料。默认先按 <kbd>Z</kbd> 再按 <kbd>Y</kbd> 打开打印机设置，启用「打印」。靠近投影，按 <kbd>Caps Lock</kbd> 打开「工作开关」，再按一次停止。打印模式和工作开关都要打开。初次使用建议先小范围试放。</p></details>
-<details id="chat-guide" data-search="Chat Upgrade 发图 截屏 公聊 重连 聊天记录 历史消息 时间戳 发送时间 查看时间 聊天框 头像"><summary>怎么查看发送时间、发截图或翻阅公聊记录？</summary>
-<p>先退出游戏，重新打开独立启动器。等它更新到 2.0.15.0，再点「一键进服」同步基础整合包 v14。</p>
+<details id="chat-guide" data-search="Chat Upgrade 表情 表情包 表情列表 正在加载 笑脸 像素表情 发图 截屏 公聊 重连 聊天记录 历史消息 时间戳 发送时间 查看时间 聊天框 头像"><summary>聊天怎么发表情、发截图、查看时间和历史消息？</summary>
+<p>先退出游戏，重新打开独立启动器。等它更新到 2.0.16.0，再点「一键进服」同步基础整合包 v14。</p>
+<p><strong>发表情</strong>　按 <kbd>T</kbd>，点输入框上方的笑脸。在「像素表情」里选一个，也可以搜索「开心」或「爱心」。点选后按回车发送。</p>
+<p><strong>表情列表一直在加载？</strong>　新版自带 36 个像素表情，不用等在线列表。其他分组在后台加载，网络不通时还能用已缓存的表情。若对方看到「未知表情」，请双方退出游戏，更新独立启动器后用「一键进服」重新进入。</p>
 <p><strong>查看时间</strong>　按 <kbd>T</kbd> 打开聊天框，把鼠标停在消息旁的头像或昵称上。移开鼠标，时间就会收起。阅读长消息时，昵称和正文之间不再插入时间。</p>
 <p><strong>调整聊天框</strong>　按 <kbd>T</kbd> 后，拖动聊天框的上边缘可调整高度，拖动右边缘可调整宽度。滚动鼠标滚轮可以翻阅之前的消息。</p>
 <ol><li>用 <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 截图。回到游戏按 <kbd>T</kbd>，在聊天框按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴，确认预览后按回车发送。也可以点「选择附件」选已有图片。</li>
