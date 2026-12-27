@@ -57,6 +57,29 @@ class AppearanceTest {
   var pos=NativeXY(w.PointToScreen(new Point(x,y)));
   return SendMessage(new WindowInteropHelper(w).Handle,0x84,IntPtr.Zero,pos).ToInt32();
  }
+ [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr hwnd,int attribute,out int value,int size);
+ static void VerifyFrame(bool dark){
+  int corners,edge,night;
+  var handle=new WindowInteropHelper(w).Handle;
+  int hc=DwmGetWindowAttribute(handle,33,out corners,sizeof(int));
+  int he=DwmGetWindowAttribute(handle,34,out edge,sizeof(int));
+  int hn=DwmGetWindowAttribute(handle,20,out night,sizeof(int));
+  var border=(Border)El("SafeFrame");
+  Console.WriteLine("DWM round={0}/{1} border={2}/{3:X} dark={4}/{5} fallback={6}",hc,corners,he,edge,hn,night,border.BorderThickness.Left);
+  if(hc>=0)Check(corners==2,"native corner preference");
+  if(hn>=0)Check((night!=0)==dark,"native dark mode");
+  if(he>=0){
+   var color=((SolidColorBrush)border.BorderBrush).Color;
+   Check((color.R|(color.G<<8)|(color.B<<16))==edge,"themed outer edge");
+  }
+  var group=Bounds(El("CaptionGroup"));
+  foreach(var name in new[]{"Minimize","Maximize","Close"}){
+    var button=Bounds(El(name));
+    Check(group.Contains(button),name+" caption group");
+    Check(Hit(button.Left+button.Width/2,button.Top+button.Height/2)==1,name+" hit test");
+  }
+  Check(El("TitleBar").ActualHeight>=58,"caption height");
+ }
  static void ChromeChecks(){
   Size(1080,674);
   var frame=new WindowInteropHelper(w).Handle;
@@ -100,7 +123,7 @@ class AppearanceTest {
    Click("Website");Check(homepage=="https://mc.example.com/mc","public homepage");
    Put("protocolReady",true);Click("Website");
    Check(homepage=="https://mc.example.com/mc#friendsmc-launcher-ready","public ready marker");
-   Check(El("Moon").IsVisible,"day mode");Click("Theme");Pump(50);
+   Check(El("Moon").IsVisible,"day mode");VerifyFrame(false);Click("Theme");Pump(50);VerifyFrame(true);
    string file=Path.Combine(dir,"appearance.txt");
    Check(File.ReadAllText(file)=="night" && El("Sun").IsVisible,"night mode");
    Put("player","TestUser12345678");F("Meta");AssertHeader();
@@ -129,7 +152,7 @@ class AppearanceTest {
    Check(El("Binding").IsVisible && !El("ModsTab").IsEnabled && El("Close").IsEnabled,"pairing");
    Click("CancelBind");Click("Theme");Pump();
    Check(File.ReadAllText(file)=="day" && El("Moon").IsVisible,"day mode persisted");
-   ChromeChecks();app.Shutdown();
+   VerifyFrame(false);ChromeChecks();app.Shutdown();
    Console.WriteLine("PASS title bar, homepage, theme, mods and dialogs");return 0;
   }catch(Exception error){Console.WriteLine(error.GetBaseException());return 1;}
   finally{

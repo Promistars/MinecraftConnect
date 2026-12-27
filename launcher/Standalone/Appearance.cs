@@ -19,9 +19,12 @@ partial class MinecraftConnect {
         readonly BitmapImage[] scenes=new BitmapImage[2];
         readonly WindowChrome chrome=new WindowChrome{
             CaptionHeight=56,ResizeBorderThickness=new Thickness(6),
-            GlassFrameThickness=new Thickness(0),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false
+            GlassFrameThickness=new Thickness(1),CornerRadius=new CornerRadius(0),UseAeroCaptionButtons=false
         };
         static readonly string[][] palette={
+            new[]{"FrameEdge","#9EBEB0","#386052"},new[]{"Mist","#E4F2E9","#12353B"},
+            new[]{"Selected","#CFEADD","#20534F"},new[]{"CaptionPlate","#A6FFFFFF","#55112F40"},
+            new[]{"CaptionEdge","#489AB6AA","#55487482"},new[]{"TabInk","#0A5743","#ACF4D6"},
             new[]{"Ink","#1A352F","#E7F4F2"},new[]{"Sub","#536A63","#A2B9C4"},
             new[]{"Paper","#F3F6F1","#0D1D2A"},new[]{"Bar","#F7FAF5","#102432"},
             new[]{"Panel","#FFFFFF","#142C3C"},new[]{"Field","#F0F5F0","#0E2332"},
@@ -36,6 +39,40 @@ partial class MinecraftConnect {
             new[]{"Glass","#D9FFFDF4","#C3224351"},new[]{"GlassLine","#7391AA94","#9C7195A0"},
             new[]{"Warn","#984517","#FFC584"},new[]{"WarningTint","#FFF1DD","#483626"}
         };
+        // A one-pixel DWM margin keeps the native shadow and rounded corners available.
+        // On older desktops leave the normal resize frame and use a WPF hairline.
+        [DllImport("dwmapi.dll", ExactSpelling=true)]
+        static extern int DwmSetWindowAttribute(IntPtr handle, int attribute, ref int value, int size);
+        const int DwmDark=20, DwmCorners=33, DwmBorder=34, DwmCaption=35;
+        static bool SetFrameAttribute(IntPtr handle,int attribute,int value){
+            return DwmSetWindowAttribute(handle,attribute,ref value,sizeof(int))>=0;
+        }
+        int FrameColor(string name){
+            var color=((SolidColorBrush)win.Resources[name]).Color;
+            return color.R|(color.G<<8)|(color.B<<16);
+        }
+        void ApplyFrame(){
+            var handle=new System.Windows.Interop.WindowInteropHelper(win).Handle;
+            if(handle==IntPtr.Zero)return;
+            var border=Get<Border>("SafeFrame");
+            var edge=win.IsActive?"FrameEdge":"Rule";
+            bool native=false;
+            try{
+                SetFrameAttribute(handle,DwmDark,night?1:0);
+                SetFrameAttribute(handle,DwmCorners,2);
+                SetFrameAttribute(handle,DwmCaption,FrameColor("Bar"));
+                native=SetFrameAttribute(handle,DwmBorder,FrameColor(edge));
+            }catch(DllNotFoundException){}catch(EntryPointNotFoundException){}
+            border.SetResourceReference(Border.BorderBrushProperty,edge);
+            border.BorderThickness=new Thickness(!native && win.WindowState==WindowState.Normal ? 1 : 0);
+        }
+        LinearGradientBrush Rail(string from,string middle,string to){
+            var brush=new LinearGradientBrush{StartPoint=new Point(0,.5),EndPoint=new Point(1,.5)};
+            foreach(var stop in new[]{new{Key=from,At=0.0},new{Key=middle,At=.55},new{Key=to,At=1.0}}){
+                brush.GradientStops.Add(new GradientStop(((SolidColorBrush)win.Resources[stop.Key]).Color,stop.At));
+            }
+            brush.Freeze();return brush;
+        }
         void DisplayTheme(bool dark){
             int i=dark?1:0;
             if(scenes[i]==null){
@@ -50,6 +87,9 @@ partial class MinecraftConnect {
                 var b=new SolidColorBrush((Color)ColorConverter.ConvertFromString(pair[1+i]));b.Freeze();
                 win.Resources[pair[0]]=b;
             }
+            win.Resources["TopWash"]=Rail("Mist","Bar","Paper");
+            win.Resources["BottomWash"]=Rail("Bar","Panel","Bar");
+            ApplyFrame();
             Get<Image>("Art").Source=scenes[i];
             Visible("Moon",!night);Visible("Sun",night);
             Btn("Theme").ToolTip=night?"切换到日景":"切换到夜景";
@@ -116,13 +156,15 @@ partial class MinecraftConnect {
             var area=Get<Grid>("Surface");
             var pad=FramePadding();
             Get<Border>("SafeFrame").Padding=pad;
-            double width=win.ActualWidth-pad.Left-pad.Right,height=win.ActualHeight-pad.Top-pad.Bottom;
+            var edge=Get<Border>("SafeFrame").BorderThickness;
+            double width=win.ActualWidth-pad.Left-pad.Right-edge.Left-edge.Right;
+            double height=win.ActualHeight-pad.Top-pad.Bottom-edge.Top-edge.Bottom;
             if(width<=0||height<=0)return;
             double scale=Math.Min(1,Math.Min(width/790,height/544));
             if(Math.Abs(area.LayoutTransform.Value.M11-scale)>.001){
                 area.LayoutTransform=scale<1?(Transform)new ScaleTransform(scale,scale):Transform.Identity;
             }
-            chrome.CaptionHeight=Math.Max(18,62*scale+pad.Top-6);
+            chrome.CaptionHeight=Math.Max(18,60*scale+pad.Top-6);
             double space=width/Math.Max(.1,scale);
             Visible("ClosetWord",space>=1030);
             Visible("WebsiteWord",space>=950);
@@ -180,7 +222,10 @@ partial class MinecraftConnect {
             DisplayTheme(dark);
             Get<Canvas>("Scene").SizeChanged+=(s,e)=>PlaceScene();
             Get<Grid>("Workspace").SizeChanged+=(s,e)=>DockPopups();
-            win.StateChanged+=(s,e)=>{UpdateCaption();FitChrome();};
+            win.SourceInitialized+=(s,e)=>ApplyFrame();
+            win.Activated+=(s,e)=>ApplyFrame();
+            win.Deactivated+=(s,e)=>ApplyFrame();
+            win.StateChanged+=(s,e)=>{UpdateCaption();ApplyFrame();FitChrome();};
             win.LocationChanged+=(s,e)=>{if(win.WindowState==WindowState.Maximized)FitChrome();};
             win.SizeChanged+=(s,e)=>FitChrome();
             On("Theme",()=>{

@@ -11,11 +11,11 @@ def build(runtime, compiler, chat, out):
     java = next((runtime/'java').rglob('java.exe' if os.name=='nt' else 'java'))
     libraries = [runtime/'client.jar',chat,*sorted((runtime/'lib').rglob('*.jar'))]
     cp = os.pathsep.join(map(str,libraries))
-    meta = dict(schemaVersion=1, id='chat_policy', name='Chat Policy', version='1.0.1', entrypoints={'preLaunch':['mc.chatstartup.DesktopClipboard']},
+    meta = dict(schemaVersion=1, id='chat_policy', name='Chat Policy', version='1.0.2', entrypoints={'preLaunch':['mc.chatstartup.DesktopClipboard']},
                 environment='*', depends={'minecraft':'26.4','fabricloader':'>=0.20.1','java':'>=25'},
                 suggests={'chatupgrade':'2.4.0'}, mixins=['chat_policy.mixins.json'])
     mixin = dict(required=True, package='mc.chatpolicy',compatibilityLevel='JAVA_25',
-                 server=['ServerPolicy'],client=['ClientPolicy','HistoryScope','HistoryRecovery','ClientDefaults','ClipboardImages'],injectors={'defaultRequire':1})
+                 server=['ServerPolicy'],client=['ClientPolicy','HistoryScope','HistoryRecovery','ClientDefaults','ClipboardImages','ChatLabel','ChatTime','ChatInput','ChatPanel','ChatImages'],injectors={'defaultRequire':1})
     with tempfile.TemporaryDirectory(dir=out.parent) as folder:
         classes = Path(folder)
         sources = [src/(name+'.java') for name in mixin['server']+mixin['client']+['DesktopClipboard']]
