@@ -45,7 +45,7 @@ const takeSiteLogin=(()=>{
      <a class="btn primary" id="launch" href="/mc/download" download="MinecraftConnect.exe"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15"/></svg><span>下载独立启动器</span></a>
      <a class="btn alt" id="alternate" href="friendsmc-mc://launch/" hidden><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9.4 15.1 L14.6 9.5 M8.1 10.1 L5.5 12.7 A4.3 4.3 0 1 0 11.4 18.7 L14 16 M10 8 L12.6 5.3 A4.3 4.3 0 1 1 18.8 11.2 L16 14"/></svg><span>已装过？直接启动</span></a>
     </div>
-    <p class="platform">Windows 64 位　·　启动器 2.0.14.0　·　整合包 v14</p>
+    <p class="platform">Windows 64 位　·　启动器 2.0.15.0　·　整合包 v14</p>
     <p class="hint" id="launch-status" role="status"></p>
     <button id="remember" hidden>已运行，记住这台电脑</button>
    </div>
@@ -108,10 +108,10 @@ const takeSiteLogin=(()=>{
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
 
-<script defer src="/mc?closet=script&amp;v=10"></script><script defer src="/mc?hub=js&amp;v=23"></script>
+<script defer src="/mc?closet=script&amp;v=10"></script><script defer src="/mc?hub=js&amp;v=24"></script>
 <div class="shell body" data-sheet="library" hidden>
 <section id="guide" aria-labelledby="guide-title">
- <div><div class="guide-stamp" data-guide-version="2026.12.28.1">玩家指南　·　2026.12.28</div><h2 id="guide-title">进服教程</h2></div>
+ <div><div class="guide-stamp" data-guide-version="2026.12.28.2">玩家指南　·　2026.12.28</div><h2 id="guide-title">进服教程</h2></div>
  <div class="guide-find" hidden><label for="guide-search"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.4 A6.8 6.8 0 1 1 3.4 10.4 A6.8 6.8 0 1 1 17 10.4 M15.3 15.3 L21 21"/></svg><span class="sr-only">搜索教程和常见问题</span></label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="搜索教程和常见问题"></div>
  <div id="guide-results" hidden></div>
 </section>
@@ -165,7 +165,7 @@ const takeSiteLogin=(()=>{
 </article>
 <article id="mods-guide">
 <h2>老玩家如何更新</h2>
-<p class="tip"><strong>当前版本</strong>　启动器 2.0.14.0 · 基础整合包 v14（含前置共 32 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
+<p class="tip"><strong>当前版本</strong>　启动器 2.0.15.0 · 基础整合包 v14（含前置共 32 项）<br>Java 版 26.4 · Fabric Loader 0.20.1 · Fabric API 0.169.3+26.4</p>
 <p><b>先更新启动器</b>　关掉游戏和启动器，联网打开平时使用的 EXE。等窗口下方完成检查，再看右下角版本号。<a href="#terminal-help">旧版弹出黑窗怎么办？</a></p>
 <p><b>再同步模组</b>　点「一键进服」即可自动检查。暂时不进服，可在「模组」页点「检查并补装」。已禁用的项目会保持禁用。手动安装过不同版本的同名模组时，请先核对提示中的文件。</p>
 <p>Modrinth 连续 12 秒没有下载进度、连接失败或校验失败时，启动器会自动尝试本服备用源。保留窗口并等待完成，两个来源都会按同一份签名清单校验。</p>
@@ -184,14 +184,16 @@ const takeSiteLogin=(()=>{
 <p>先在 Litematica 加载投影并定位，背包里备好材料。按 <kbd>M</kbd> + <kbd>C</kbd> 打开配置。建议先用少量方块试放，确认方向和位置后再连续搭建。</p>
 <p><strong>手动精准放置</strong>　打开「轻松放置 - 开关」，对准投影右键。EasyPlaceFixPlus 协助修正朝向，可在投影设置的 EasyPlace+ 入口调整。服务器提供 Servux 精准放置协议，协议版本可选 v3。</p>
 <p><strong>投影打印机四改版 · 1.2.0</strong>　加载并定位投影，备好材料。默认先按 <kbd>Z</kbd> 再按 <kbd>Y</kbd> 打开打印机设置，启用「打印」。靠近投影，按 <kbd>Caps Lock</kbd> 打开「工作开关」，再按一次停止。打印模式和工作开关都要打开。初次使用建议先小范围试放。</p></details>
-<details id="chat-guide" data-search="Chat Upgrade 发图 截屏 公聊 重连 聊天记录 历史消息"><summary>怎么在聊天框发截图、重进后看聊天记录？</summary>
-<p>先退出游戏，重新打开独立启动器。等它更新到 2.0.14.0，再点「一键进服」同步基础整合包 v14。</p>
+<details id="chat-guide" data-search="Chat Upgrade 发图 截屏 公聊 重连 聊天记录 历史消息 时间戳 发送时间 查看时间 聊天框 头像"><summary>怎么查看发送时间、发截图或翻阅公聊记录？</summary>
+<p>先退出游戏，重新打开独立启动器。等它更新到 2.0.15.0，再点「一键进服」同步基础整合包 v14。</p>
+<p><strong>查看时间</strong>　按 <kbd>T</kbd> 打开聊天框，把鼠标停在消息旁的头像或昵称上。移开鼠标，时间就会收起。阅读长消息时，昵称和正文之间不再插入时间。</p>
+<p><strong>调整聊天框</strong>　按 <kbd>T</kbd> 后，拖动聊天框的上边缘可调整高度，拖动右边缘可调整宽度。滚动鼠标滚轮可以翻阅之前的消息。</p>
 <ol><li>用 <kbd>Win</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> 截图。回到游戏按 <kbd>T</kbd>，在聊天框按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴，确认预览后按回车发送。也可以点「选择附件」选已有图片。</li>
 <li>单张图片最多 <strong>2 MiB</strong>。粘贴超限截图时会先在本机缩小，预览后按回车才会发送。超大截图或从文件选取的图片超限时，请先裁剪或压缩。图片直接传到本服，直传失败会停止上传。暂不支持上传视频。</li>
-<li>重进后按 <kbd>T</kbd> 向上滚动。服务器从本次更新起保留最近 500 条公聊，每次进服最多补发 100 条。新成员也能看到近期公聊。私聊不进入公聊历史。</li></ol>
+<li>重进后按 <kbd>T</kbd> 向上滚动。服务器保留最近 500 条公聊，每次进服最多补发 100 条。新成员也能看到近期公聊。私聊不进入公聊历史。</li></ol>
 <p>发送前请遮住邀请码、坐标等隐私。服务器图片保存最长 7 天，共用 256 MiB 空间，过期或清理后旧消息里的原图会失效。</p></details>
 <details><summary>潜影盒取物与聊天头像</summary>
-<p><strong>随身打开潜影盒</strong>　在生存模式打开背包或箱子，确保鼠标光标上没有物品，右键点击潜影盒即可打开。用 <kbd>Shift</kbd> + 左键快速取放物品。光标拿着物品时，右键会尝试把它放进盒子。Ready Shulker 由服务器提供，创造模式不支持此操作。</p><p><strong>聊天头像</strong>　新版启动器已为 Chat Upgrade 开启玩家头像。进入游戏后的玩家消息会使用聊天界面的头像设置，系统通知不代表玩家。</p></details>
+<p><strong>随身打开潜影盒</strong>　在生存模式打开背包或箱子，确保鼠标光标上没有物品，右键点击潜影盒即可打开。用 <kbd>Shift</kbd> + 左键快速取放物品。光标拿着物品时，右键会尝试把它放进盒子。Ready Shulker 由服务器提供，创造模式不支持此操作。</p><p><strong>聊天头像</strong>　用独立启动器进入游戏后，玩家消息会显示头像。按 <kbd>T</kbd> 后将鼠标停在头像或昵称上可<a href="#chat-guide">查看发送时间</a>。</p></details>
 <details id="extra-guide"><summary>服主添加的模组和材质包怎么同步？</summary>
 <p>用 2.0.11.0 及以上版本的独立启动器一键进服，或在「模组」里点「检查并补装」。启动器会按设备身份读取服主签名的附加清单，只下载有变动的文件。基础包与附加资源分开管理。</p>
 <p>客户端模组由本启动器在游戏启动时加载。已自行安装或禁用同 ID 模组时优先保留个人选择。材质包默认不启用，在游戏「选项 → 资源包」中选择以 ServerPack- 开头的 ZIP。服主撤回的文件会在下次同步时核对并移除，个人改动会保留。</p>
@@ -240,6 +242,7 @@ const takeSiteLogin=(()=>{
 <details id="appearance-guide" data-search="皮肤 日间 夜间 深色 亮色 窗口 最小化 缩放 全屏 关闭"><summary>怎么切换日景、夜景，或放大启动器？</summary>
 <p>已绑定的启动器点顶栏「官网」（窄窗口为地球图标），默认浏览器会打开<a href="#home">首页</a>并自动授权。看到自己的昵称后，直接进入生存手册或衣柜。服主可直接打开「生存手册 → 服主管理」，管理授权有效期 1 小时。请只在自己信任的浏览器上操作。启用网页唤起后，从这里打开首页，默认浏览器会记住这台电脑已安装启动器。要直接换肤，点衣柜图标或按 <kbd>K</kbd>。</p>
 <p>点击启动器或网页顶栏的月亮切到夜景，点太阳切回日景。衣柜的预览背景也会跟着切换。网页和启动器分别记住各自的选择。</p>
+<p>启动器右上角依次是最小化、最大化或还原、关闭。拖动顶栏空白处可以移动窗口，双击同一区域可最大化或还原。窗口外沿跟随日夜主题。圆角效果取决于 Windows 的支持。</p>
 <p>授权后，首页显示最新公告和服况入口。生存手册的栏目可以加入收藏夹，按浏览器后退键可返回上一栏。分享链接不会分享授权。</p>
 <p>拖动启动器顶栏的空白处移动窗口，双击可以最大化或还原。进服后请用右上角的短横线最小化，保持联机通道开启。</p>
 <p>在启动器的「模组」页，可按中文名或文件名搜索，查看安装状态。切回「启动」就能进服。</p></details>
