@@ -204,7 +204,7 @@ partial class MinecraftConnect {
                 bytes[6]=(byte)((bytes[6]&15)|48);bytes[8]=(byte)((bytes[8]&63)|128);
                 uuid=BitConverter.ToString(bytes).Replace("-","").ToLowerInvariant();
             }
-            var args=new[]{"-Xmx"+memory+"m","-XX:StackShadowPages=32","--enable-native-access=ALL-UNNAMED","--add-exports","java.base/jdk.internal.misc=ALL-UNNAMED",
+            var args=new[]{"-Djava.awt.headless=false","-Xmx"+memory+"m","-XX:StackShadowPages=32","--enable-native-access=ALL-UNNAMED","--add-exports","java.base/jdk.internal.misc=ALL-UNNAMED",
                 "-XX:+UnlockDiagnosticVMOptions","-XX:-UseBASE64Intrinsics","-DFabricMcEmu= net.minecraft.client.main.Main ",
                 "-Djdk.net.unixdomain.tmpdir="+Path.Combine(Root,"support"),
                 "-Dfabric.addMods="+String.Join(Path.PathSeparator.ToString(),new[]{EmbeddedMod("friendsmc-layers.jar","layers"),EmbeddedMod("chat-policy.jar","chat-policy")}.Concat(ExtraJars)),

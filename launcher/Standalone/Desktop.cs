@@ -412,7 +412,28 @@ partial class MinecraftConnect {
             protocolReady=true;
             return path;
         }
-        // The public homepage never carries a ticket or a device identifier.
+        // Only a single-use ticket goes in the fragment. Never send a device key to the browser.
+        Func<string> siteTicket=()=>WebTicket(true);
+        bool openingSite;
+        async void VisitSite(){
+            if(openingSite)return;
+            openingSite=true;
+            try{
+                var account=player;
+                string ticket=null;
+                if(!String.IsNullOrEmpty(account)){
+                    try{ticket=await Task.Run(siteTicket);}
+                    catch(Exception){
+                        if(!exit && account==player)State("官网已切换为普通访问","自动授权未完成，请在网页上用联机工具授权。");
+                    }
+                }
+                if(exit || account!=player)return;
+                string fragment=ticket==null ? (protocolReady?"#friendsmc-launcher-ready":"")
+                    : (protocolReady?"#site-ready=":"#site=")+ticket;
+                openPage("https://mc.example.com/mc"+fragment);
+            }catch(Exception){State("未能打开官网","请检查默认浏览器设置。");}
+            finally{openingSite=false;}
+        }
         Action<string> openPage=url=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
         public Desktop(MemoryMappedViewAccessor map,string testDir=null){
             portMap=map;
@@ -441,7 +462,7 @@ partial class MinecraftConnect {
             ImportControls();
             On("Folder",()=>OpenFolder(CheckedInstance()));On("Logs",()=>OpenFolder(Path.Combine(CheckedInstance(),"logs")));
             On("Copy",()=>{Clipboard.SetText(address);State("已复制游戏地址",address);});
-            On("Website",()=>{try{openPage("https://mc.example.com/mc"+(protocolReady?"#friendsmc-launcher-ready":""));}catch(Exception e){Error(e);}});
+            On("Website",VisitSite);
             On("Closet",async()=>{try{await Task.Run(()=>OpenBrowser(true));}catch(Exception e){Error(e);}});
             On("WebLink",()=>{RegisterProtocol();State("网页唤起已启用","在 /mc 点击启动或授权即可。");});
             On("Shortcut",()=>{

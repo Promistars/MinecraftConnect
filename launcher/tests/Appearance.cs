@@ -104,6 +104,16 @@ class AppearanceTest {
    string file=Path.Combine(dir,"appearance.txt");
    Check(File.ReadAllText(file)=="night" && El("Sun").IsVisible,"night mode");
    Put("player","TestUser12345678");F("Meta");AssertHeader();
+   string once=new string('a',64);
+   Put("siteTicket",new Func<string>(()=>once));
+   foreach(bool ready in new[]{true,false}){
+    Put("protocolReady",ready);homepage=null;Click("Website");
+    for(int i=0;i<100 && homepage==null;i++)Pump(25);
+    Check(homepage=="https://mc.example.com/mc"+(ready?"#site-ready=":"#site=")+once,"single-use homepage link");
+   }
+   Put("siteTicket",new Func<string>(()=>{throw new IOException();}));
+   homepage=null;Click("Website");for(int i=0;i<100 && homepage==null;i++)Pump(25);
+   Check(homepage=="https://mc.example.com/mc","anonymous fallback");
    foreach(int width in new[]{790,820,889,899,931,950,959,960,999,1029,1030,1080}){Size(width,590);AssertHeader();}
    Click("ModsTab");Pump(100);
    for(int i=0;i<100 && Shown()==0;i++)Pump(50);

@@ -321,7 +321,7 @@ partial class MinecraftConnect
             PostAuthorization(ConfirmBrowser(digits) ? "confirm" : "decline", challenge, key);
     }
 
-    static void OpenBrowser(bool closet)
+    static string WebTicket(bool closet)
     {
         string key = BoundToken();
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -337,9 +337,15 @@ partial class MinecraftConnect
             string ticket = reader.ReadToEnd();
             if (response.StatusCode != HttpStatusCode.OK || !Regex.IsMatch(ticket, @"\A[0-9a-f]{64}\z"))
                 throw new IOException("未获得有效的一次性凭证。");
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-                (closet ? "https://mc.example.com/mc#closet=" : "https://mc.example.com/mc?probe=ui#") + ticket) { UseShellExecute = true });
+            return ticket;
         }
+    }
+
+    static void OpenBrowser(bool closet)
+    {
+        string ticket = WebTicket(closet);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+            (closet ? "https://mc.example.com/mc#closet=" : "https://mc.example.com/mc?probe=ui#") + ticket) { UseShellExecute = true });
     }
 
     static void TestSsh()

@@ -23,6 +23,7 @@ abstract class ClientDefaults {
     private static void directByDefault(CallbackInfo info) {
         ChatUpgradeConfig cfg = ChatUpgradeConfig.get();
         cfg.uploadMode = ChatUpgradeConfig.UploadMode.SERVER;
+        cfg.appearance.showPlayerAvatars = true;
         cfg.maxUploadBytes = Math.min(cfg.maxUploadBytes, 2 * 1024 * 1024);
     }
 }
