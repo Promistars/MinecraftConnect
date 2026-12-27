@@ -35,6 +35,8 @@
     return r.json();
   }
   function sync() {
+    el('preview-name').textContent = local ? local.upload.name : chosen?.name||'';
+    el('closet-count').textContent = '已收藏 '+items.filter(item=>!item.builtin).length+' / 24';
     save.disabled = busy || !local;
     wear.disabled = busy || !chosen || chosen.active;
     wear.textContent = chosen?.active ? '正在穿' : '穿上这件';
@@ -100,7 +102,12 @@
         for (const x of [8,40]) ctx.drawImage(item.image,x,8,8,8,0,0,8,8);
       };
       item.image.src=endpoint('image&id='+item.id);
-      b.append(c,document.createTextNode(item.name+(item.builtin?' · 内置':'')+(item.active?' · 已穿':'')));
+      const text=document.createElement('span'),name=document.createElement('strong'),kind=document.createElement('small');
+      text.className='skin-label';name.textContent=item.name;
+      kind.textContent=(item.builtin?'内置':item.model==='slim'?'细臂':'宽臂')+(item.active?' · 已穿':'');
+      if(item.active)kind.className='worn';
+      b.title=item.name+' · '+kind.textContent;
+      text.append(name,kind);b.append(c,text);
       b.onclick=()=>{notice('');select(item);};grid.append(b);
     }
     if (keep && local) return;
@@ -119,12 +126,13 @@
   file.onchange=()=>run(async()=>{
     const upload=file.files[0];
     if (!upload) return;
-    local=null;chosen=null;
+    const active=member;
     if (upload.size>262144 || upload.type!=='image/png') throw Error('请选择 256 KB 以内的 PNG 文件。');
     const img=new Image(),url=URL.createObjectURL(upload);
     try {img.src=url;await img.decode();} finally {URL.revokeObjectURL(url);}
     if (img.naturalWidth!==64||img.naturalHeight!==64) throw Error('需要 64 × 64 的皮肤图片。');
-    local={img,upload};await show(img,model.value);
+    if(!active || active!==member)return;
+    chosen=null;local={img,upload};sync();await show(img,model.value);
   });
   model.onchange=()=>{if(local)show(local.img,model.value);};
   save.onclick=()=>run(async()=>{

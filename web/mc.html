@@ -15,7 +15,7 @@ const takeSiteLogin=(()=>{
 <link rel="icon" type="image/png" sizes="32x32" href="meadow-tab.png">
 <meta name="theme-color" content="#F7FAF5">
 <script>try{if(localStorage.getItem('friendsmc.theme')==='night')document.documentElement.dataset.theme='night';}catch{}</script>
-<link rel="stylesheet" href="/mc?closet=style&amp;v=8"><link rel="stylesheet" href="/mc?hub=css&amp;v=8"></head>
+<link rel="stylesheet" href="/mc?closet=style&amp;v=9"><link rel="stylesheet" href="/mc?hub=css&amp;v=9"></head>
 <body>
 <header id="site-top"><div class="shell top">
 <a class="brand" href="#home" aria-label="FriendsMC 首页"><span class="brand-block" aria-hidden="true"></span><span>FRIENDSMC</span></a>
@@ -52,13 +52,14 @@ const takeSiteLogin=(()=>{
   </div>
  </header>
  <div class="shell below">
-  <div class="notice-line"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6 C8 3 5 4 2 5 V19 Q7 17 12 20 Q17 17 22 19 V5 Q17 3 12 6 V20"/></svg><span>首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护。</span><a href="#start-guide">查看进服步骤 <svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></a></div>
+  <div class="notice-line" id="first-visit"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6 C8 3 5 4 2 5 V19 Q7 17 12 20 Q17 17 22 19 V5 Q17 3 12 6 V20"/></svg><span>首次下载推荐 Edge。Chrome 可能拦截下载，请保留安全防护。</span><a href="#start-guide">查看进服步骤 <svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></a></div>
+  <div class="member-update" id="member-update" hidden></div>
   <div class="landing-grid">
    <div id="lobby" class="panel">
     <div id="home-access"></div>
     <div class="roster" hidden>
      <div class="section-row"><h2 id="online-count">授权后查看在线玩家</h2><a href="#hub">生存手册 <svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></a></div>
-     <div id="players"></div>
+     <div id="players"></div><div id="lobby-links" hidden></div>
     </div>
    </div>
    <div class="panel quick">
@@ -87,7 +88,7 @@ const takeSiteLogin=(()=>{
  </div>
 
 <div id="hub-load" hidden><span id="hub-load-text" role="status"></span><button type="button" id="hub-retry" hidden>重试加载手册</button></div>
-<div id="hub-content" hidden><div id="hub-tabs" aria-label="手册栏目"></div><div id="hub-view"></div></div>
+<div id="hub-content" hidden><div id="hub-tabs" role="group" aria-label="手册栏目"></div><div id="hub-view"></div></div>
 <div id="hub-msg" role="status"></div></section>
 <dialog id="hub-photo"><form method="dialog"><button>关闭</button></form><img alt="游戏截图"></dialog>
 
@@ -97,20 +98,20 @@ const takeSiteLogin=(()=>{
 <div class="closet-head hub-top" hidden><div><span class="hub-kicker">FRIENDSMC &nbsp; / &nbsp; 角色外观</span><h2>皮肤衣柜</h2></div><div class="member-links" id="closet-help"><span id="closet-user"></span><a href="#hub">返回生存手册 <svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 L15 12 L9 18"/></svg></a></div>
 <button type="button" id="closet-retry" hidden>重试加载衣柜</button></div>
 <div id="closet-panel" hidden>
-<div id="preview-box"><canvas id="skin-preview" aria-label="可旋转的三维皮肤预览"></canvas><span id="preview-hint">选择皮肤后拖动旋转</span></div>
-<div><h3>添加皮肤</h3><small>选择 64 × 64 的 PNG 皮肤文件，最大 256 KB。每人可收藏 24 件。</small>
+<div id="preview-box"><span id="preview-name"></span><canvas id="skin-preview" aria-label="可旋转的三维皮肤预览"></canvas><span id="preview-hint">选择皮肤后拖动旋转</span></div>
+<div><h3>添加皮肤</h3><small>选择 64 × 64 的 PNG，最大 256 KB。可先预览，再存入衣柜。</small>
 <input type="file" id="skin-file" accept="image/png" aria-label="选择皮肤文件">
 <div class="closet-actions"><select id="skin-model" aria-label="手臂模型"><option value="classic">宽臂 · Steve</option><option value="slim">细臂 · Alex</option></select>
 <button id="skin-save" disabled>存入衣柜</button></div>
-<h3>内置与收藏</h3><div id="closet-grid"></div>
+<div class="shelf-title"><h3>内置与收藏</h3><span id="closet-count"></span></div><div id="closet-grid" role="group" aria-label="选择皮肤"></div>
 <div class="closet-actions"><button id="skin-wear" disabled>穿上这件</button><button id="skin-delete" class="plain" disabled>移除</button></div>
 <small>选中内置或收藏的皮肤后点「穿上这件」。首次穿新皮肤会把图片交给 MineSkin 签名，临时失败会自动重试两次。保存的签名可复用。其他玩家能看到你的皮肤，在线时已授权的队友能看到昵称和头像。<a href="#skin-guide">换肤帮助</a></small>
 </div></div><p id="closet-notice" role="status"></p></section>
 
-<script defer src="/mc?closet=script&amp;v=9"></script><script defer src="/mc?hub=js&amp;v=22"></script>
+<script defer src="/mc?closet=script&amp;v=10"></script><script defer src="/mc?hub=js&amp;v=23"></script>
 <div class="shell body" data-sheet="library" hidden>
 <section id="guide" aria-labelledby="guide-title">
- <div><div class="guide-stamp" data-guide-version="2026.12.27.3">玩家指南　·　2026.12.27</div><h2 id="guide-title">进服教程</h2></div>
+ <div><div class="guide-stamp" data-guide-version="2026.12.28.1">玩家指南　·　2026.12.28</div><h2 id="guide-title">进服教程</h2></div>
  <div class="guide-find" hidden><label for="guide-search"><svg aria-hidden="true" class="icon " viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10.4 A6.8 6.8 0 1 1 3.4 10.4 A6.8 6.8 0 1 1 17 10.4 M15.3 15.3 L21 21"/></svg><span class="sr-only">搜索教程和常见问题</span></label><input id="guide-search" type="search" autocomplete="off" maxlength="60" placeholder="搜索教程和常见问题"></div>
  <div id="guide-results" hidden></div>
 </section>
@@ -238,7 +239,8 @@ const takeSiteLogin=(()=>{
 <h3>安装与更新</h3>
 <details id="appearance-guide" data-search="皮肤 日间 夜间 深色 亮色 窗口 最小化 缩放 全屏 关闭"><summary>怎么切换日景、夜景，或放大启动器？</summary>
 <p>已绑定的启动器点顶栏「官网」（窄窗口为地球图标），默认浏览器会打开<a href="#home">首页</a>并自动授权。看到自己的昵称后，直接进入生存手册或衣柜。服主可直接打开「生存手册 → 服主管理」，管理授权有效期 1 小时。请只在自己信任的浏览器上操作。启用网页唤起后，从这里打开首页，默认浏览器会记住这台电脑已安装启动器。要直接换肤，点衣柜图标或按 <kbd>K</kbd>。</p>
-<p>点击启动器或网页顶栏的月亮切到夜景，点太阳切回日景。网页和启动器分别记住各自的选择。</p>
+<p>点击启动器或网页顶栏的月亮切到夜景，点太阳切回日景。衣柜的预览背景也会跟着切换。网页和启动器分别记住各自的选择。</p>
+<p>授权后，首页显示最新公告和服况入口。生存手册的栏目可以加入收藏夹，按浏览器后退键可返回上一栏。分享链接不会分享授权。</p>
 <p>拖动启动器顶栏的空白处移动窗口，双击可以最大化或还原。进服后请用右上角的短横线最小化，保持联机通道开启。</p>
 <p>在启动器的「模组」页，可按中文名或文件名搜索，查看安装状态。切回「启动」就能进服。</p></details>
 <details id="terminal-help" data-search="黑窗 powershell"><summary>旧版 EXE 启动时弹黑窗怎么办？</summary>
@@ -299,15 +301,22 @@ const takeSiteLogin=(()=>{
 <p>相册和在线名单仅对白名单成员授权的浏览器开放。名单只显示已绑定且仍在白名单里的在线玩家和头像，假人不计入人数。上传前请检查聊天、坐标和其他私人信息。</p></details>
 <h3 id="owner-help">服主操作</h3>
 <details><summary>为何看不到服主管理？如何续期？</summary>
-<p>在「白名单与权限」选择等级，点一次「应用」并确认。系统会核对 5 分钟内的备份，必要时自动备份。关闭页面也会继续，回到面板可查看进度。收到游戏服回执且等级一致才显示完成。备份失败不会改权。无需重新进服或重启。</p>
-<p>仅服主账号显示「服主管理」，其他 OP 和普通成员都没有此入口。管理授权从设备验证通过起有效 1 小时。过期后在原栏目点「重新授权」，完成后再确认刚才的操作。</p></details>
+<p>仅服主账号显示「服主管理」，其他 OP 和普通成员都没有此入口。管理授权从设备验证通过起有效 1 小时。电脑上从左栏切换功能，手机上从顶部两排按钮选择。常用栏目可以直接收藏，打开时仍需验证权限。过期后在原栏目点「重新授权」，完成后再确认刚才的操作。</p></details>
 <details><summary>服主怎么手动备份？</summary>
-<p>在「生存手册 → 服主管理」顶部的「整服备份」点「手动备份」。允许玩家在线，存档时会短暂占用服务器。面板会单独刷新排队、存档和校验状态。看到校验通过后展开「查看备份与回档」，按中国标准时间核对备份开始时间和校验完成时间。备份轮换后总份数会保持不变。若连接中断，先点「刷新状态」，不要重复提交。</p></details>
+<p>在「生存手册 → 服主管理 → 备份与回档」点「手动备份」。允许玩家在线，存档时会短暂占用服务器。面板会单独刷新排队、存档和校验状态。看到校验通过后展开「查看备份与回档」，按中国标准时间核对备份开始时间和校验完成时间。备份轮换后总份数会保持不变。若连接中断，先点「刷新状态」，不要重复提交。</p></details>
 <details><summary>服主如何选择备份回档？</summary>
-<p>进入「服主管理 → 整服备份 → 查看备份与回档」，在目标记录旁点「回档到此处」，核对日期和时间，输入“回档”后确认。系统会先校验、解包，再公告并倒计时 60 秒。提交后关闭网页不会取消任务。</p>
+<p>进入「服主管理 → 备份与回档 → 查看备份与回档」，在目标记录旁点「回档到此处」，核对日期和时间，输入“回档”后确认。系统会先校验、解包，再公告并倒计时 60 秒。提交后关闭网页不会取消任务。</p>
 <p>所有维度、玩家位置、背包与进度一起回退。设备绑定、白名单、OP 和服务器配置保留。等面板显示回档完成后再进服。服务器只保留最近一次成功回档前的世界，等新世界启动成功后再清理旧副本。常规备份不受影响。</p></details>
 
-</aside></div></main>
+<details id="permissions-help" data-search="OP 权限 等级"><summary>如何更改玩家的 OP 等级？</summary>
+<p>在「白名单与权限」选择等级，点一次「应用」并确认。系统会核对 5 分钟内的备份，必要时自动备份。关闭页面也会继续，回到面板可查看进度。收到游戏服回执且等级一致才显示完成。备份失败不会改权。无需重新进服或重启。</p></details>
+<details id="traffic-help" data-search="流量 看板 签到 余额 刷新 同步 延迟 FRP"><summary>流量看板的数字为什么没变？</summary>
+<p>从「服主管理 → 流量看板」查看三个时间，均为中国标准时间。手机上点「流量」。</p>
+<ul><li><strong>看板读取</strong>表示网页何时从服务器读到数据。保持本页可见时约每 12 秒读取一次。点「刷新看板」可立即重读。</li>
+<li><strong>最近查余额</strong>表示最近一次平台查询时间。服务器每 30 分钟查一次。签到后点「立即同步」可提前查询三家平台，两次手动操作至少间隔 60 秒。查询失败会保留上次的估算，查看各平台卡片了解原因。</li>
+<li><strong>线路上报</strong>表示最近一次玩家联机工具的上报时间。无人上报时，用量不会随页面刷新而增加。查看历史记录时，请核对日期、玩家和线路。</li></ul></details>
+</aside>
+<nav id="page-turn" aria-label="章节翻页"></nav></div></main>
 <footer class="shell"><a href="#home">FRIENDSMC</a><span>Minecraft 好友服务器</span><a href="#appearance-guide">新版使用说明</a></footer>
 <script>
 // Keep one member session and one pairing request while changing screens.
@@ -343,6 +352,22 @@ const takeSiteLogin=(()=>{
      item.dataset.chapter=group;
    }
  }
+ function pageTurn(chapter,help){
+   const links=[...$(help?'answer-links':'lesson-links').children];
+   const at=links.findIndex(link=>link.hash==='#'+chapter);
+   const nav=$('page-turn');
+   nav.replaceChildren();
+   if(at<0)return;
+   for(const dir of [-1,1]){
+     const link=links[at+dir];
+     if(!link)continue;
+     const a=document.createElement('a'),label=document.createElement('small');
+     a.href=link.hash;
+     a.rel=dir<0?'prev':'next';
+     label.textContent=dir<0?'← 上一节':'下一节 →';
+     a.append(label,link.textContent);nav.append(a);
+   }
+ }
  const count=document.createElement('p');
  count.setAttribute('role','status');
  function search(){
@@ -371,6 +396,7 @@ const takeSiteLogin=(()=>{
  }
  function identity(name){
    $('account-label').textContent=name||'成员授权';
+   if(!name)$('account').querySelector('img')?.remove();
    $('account').title=name?name+' · 已授权':'前往生存手册授权';
    document.querySelector('.roster').hidden=!name;
    $('guest-closet').hidden=!!name;
@@ -378,10 +404,11 @@ const takeSiteLogin=(()=>{
  identity('');
  document.addEventListener('friendsmc-authorized',e=>identity(e.detail.name));
  document.addEventListener('friendsmc-locked',()=>identity(''));
+ function handbook(id){return /^hub\/[a-z]+(?:\/[a-z]+)?$/.test(id);}
  function route(focus=false){
    const id=/^#closet=[0-9a-f]{64}$/.test(location.hash)?'community':location.hash.slice(1);
    const target=$(id||'home'),topic=target?.closest('[data-chapter]');
-   const page=topic?(topic.closest('#help')?'help':'guide'):
+   const page=handbook(id)?'hub':topic?(topic.closest('#help')?'help':'guide'):
       ['home','community','hub','help','guide'].includes(id)?id:id==='lessons'?'guide':'home';
    const help=page==='help',docs=help||page==='guide';
    const chapter=topic?.dataset.chapter||(help?'first-run-warning':'start-guide');
@@ -399,9 +426,10 @@ const takeSiteLogin=(()=>{
    $('help').hidden=$('answer-links').hidden=!help;
    $('lessons').hidden=$('lesson-links').hidden=help;
    for(const a of chapters)active(a,a.hash==='#'+chapter);
+   if(docs)pageTurn(chapter,help);
    for(const el of document.querySelectorAll('[data-chapter]'))el.hidden=el.dataset.chapter!==chapter;
    if(field.value||!results.hidden){field.value='';search();}
-   if(changed)document.dispatchEvent(new CustomEvent('friendsmc-page',{detail:page}));
+   if(changed||page==='hub')document.dispatchEvent(new CustomEvent('friendsmc-page',{detail:page}));
    if(flash)flash.classList.remove('is-highlighted','jump-flash');
    clearTimeout(timer);
    if(topic){
@@ -414,12 +442,17 @@ const takeSiteLogin=(()=>{
      const node=topic?(target.querySelector('summary,h2,h3')||target):$('main');
      node.setAttribute('tabindex','-1');node.focus({preventScroll:true});
    }
-   if(topic)target.scrollIntoView({block:'start'});else window.scrollTo(0,0);
+   if(topic)target.scrollIntoView({block:'start'});
+   else if(page==='hub'&&!changed&&handbook(id)&&!$('hub-content').hidden){
+     // Keep the handbook controls in view on small screens or when following a deep link.
+     if($('hub-content').getBoundingClientRect().top<$('site-top').getBoundingClientRect().bottom)
+       $('hub-content').scrollIntoView({block:'start'});
+   }else window.scrollTo(0,0);
  }
  if('scrollRestoration' in history)history.scrollRestoration='manual';
  document.addEventListener('click',e=>{
    const a=e.target.closest('a[href^="#"]');
-   if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||!$(a.hash.slice(1)))return;
+   if(!a||e.defaultPrevented||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||(!$(a.hash.slice(1))&&!handbook(a.hash.slice(1))))return;
    e.preventDefault();
    if(a.hash!==location.hash)history.pushState(null,'',a.hash);
    route(true);
